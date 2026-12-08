@@ -8,3 +8,5 @@ import SmallWood.Hiding
 import SmallWood.Examples.Hiding
 import SmallWood.Batching
 import SmallWood.Examples.Batching
+import SmallWood.Transcript
+import SmallWood.Examples.Transcript
