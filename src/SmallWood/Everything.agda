@@ -5,6 +5,7 @@ import SmallWood.Rounding
 import SmallWood.Linearization
 import SmallWood.Examples.Counterexample
 import SmallWood.Hiding
+import SmallWood.StarHiding
 import SmallWood.Examples.Hiding
 import SmallWood.Batching
 import SmallWood.Examples.Batching
