@@ -1,0 +1,19 @@
+name: Agda
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: agda/agda-setup-action@v1
+        with:
+          agda-version: '2.9.0'
+          agda-stdlib-version: '2.4.1'
+
+      - run: agda src/SmallWood/Everything.agda
