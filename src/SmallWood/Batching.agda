@@ -47,6 +47,7 @@ private
 
 module Merge {n} (e : Fin n → K.Carrier) (j : Fin n) (u : K.Carrier) (inverse : e j K.* u K.≈ K.1#) where
   open Hiding.Linear e public
+  open Hiding using (Basis) public
 
   -- The unit vector u·δⱼ maps to 1.
   pick : Fin n → K.Carrier

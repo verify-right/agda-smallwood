@@ -30,6 +30,7 @@ positions (suc zero) = false ∷ true ∷ []
 point : Vec ℕ 2
 point = 2 ∷ 3 ∷ []
 
+open Hiding using (Basis; Independent)
 open Hiding.Evaluation positions point
 
 columns : (χ (positions zero) point ≈ 1) × (χ (positions (suc zero)) point ≈ 2)

@@ -26,6 +26,8 @@
 --     unique coordinates (`Independent`), |K| = |F|^η (`field-size`),
 --     so |ker L|·|F|^η = |F|^k (`fibre-size`) and k ≥ η when |F| ≥ 2
 --     (`masks-needed`, the counting form of Lemma 1).
+-- `spans-cong` and `spans-scale` transfer a spanning certificate to
+-- pointwise equal columns and to columns scaled by a unit.
 -- This is uniformity of a single evaluation on all of K. If the columns
 -- only span a proper F-subspace, the evaluation is uniform on a proper
 -- affine image, which is weaker than Definition 12. Hiding of a full,
@@ -106,6 +108,43 @@ module Masks (k : ℕ) where
   size = P.trans (ListP.length-map lookup (Finite.elements (vectors FF k))) (vectors-size FF k)
 
 ------------------------------------------------------------------------
+-- Bases of K over F.
+
+-- An F-basis of K, given by its coordinates.
+record Basis (η : ℕ) : Set (ℓf Level.⊔ ℓk) where
+  field
+    e : Fin η → K.Carrier
+    coord : K.Carrier → Fin η → F.Carrier
+    expand : ∀ y → y K.≈ ΣK.sum (λ i → ι (coord y i) K.* e i)
+
+-- Unique coordinates: Σᵢ ι(aᵢ)·eᵢ has coordinates a.
+record Independent {η} (basis : Basis η) : Set (ℓf Level.⊔ ℓk) where
+  open Basis basis
+  field
+    coord-cong : ∀ {y y′} → y K.≈ y′ → ∀ i → coord y i F.≈ coord y′ i
+    unique : ∀ (a : Fin η → F.Carrier) i → coord (ΣK.sum (λ i′ → ι (a i′) K.* e i′)) i F.≈ a i
+
+-- |K| = |F|^η.
+field-size : ∀ {η} (basis : Basis η) → Independent basis → FK.size ≡ FF.size ^ η
+field-size {η} basis independent = P.sym (P.trans (P.sym (Masks.size η))
+  (P.trans (P.sym (Finite.sum-one (Masks.finite η)))
+    (P.trans (D.uniform 1 every (λ _ → 1) (λ _ → P.refl))
+      (P.trans (NP.*-identityˡ _) FK.sum-one))))
+  where
+  open Basis basis
+  open Independent independent
+  decode : (Fin η → F.Carrier) → K.Carrier
+  decode a = ΣK.sum (λ i → ι (a i) K.* e i)
+  decode-cong : ∀ {a a′} → (∀ i → a i F.≈ a′ i) → decode a K.≈ decode a′
+  decode-cong h = ΣK.sum-cong-≋ (λ i → K.*-cong (ι-cong (h i)) K.refl)
+  decode-injective : ∀ {a a′} → decode a K.≈ decode a′ → ∀ i → a i F.≈ a′ i
+  decode-injective {a} {a′} h i = F.trans (F.sym (unique a i)) (F.trans (coord-cong h i) (unique a′ i))
+  module D = Map (Masks.finite η) FK decode
+  module DI = D.Injective decode-cong decode-injective
+  every : ∀ y → D.fibre y ≡ 1
+  every y = DI.fibre-at (coord y) y (K.sym (expand y))
+
+------------------------------------------------------------------------
 -- The masking map L(m) = Σⱼ ι(mⱼ)·cⱼ for columns c ∈ K^k.
 
 module Linear {k} (c : Fin k → K.Carrier) where
@@ -124,13 +163,6 @@ module Linear {k} (c : Fin k → K.Carrier) where
   L-scale : ∀ a m → L (λ j → a F.* m j) K.≈ ι a K.* L m
   L-scale a m = K.trans (ΣK.sum-cong-≋ (λ j → K.trans (K.*-cong (ι-* a (m j)) K.refl) (K.*-assoc _ _ _)))
     (K.sym (ΣK*.*-distribˡ-sum (ι a) (λ j → ι (m j) K.* c j)))
-
-  -- An F-basis of K, given by its coordinates.
-  record Basis (η : ℕ) : Set (ℓf Level.⊔ ℓk) where
-    field
-      e : Fin η → K.Carrier
-      coord : K.Carrier → Fin η → F.Carrier
-      expand : ∀ y → y K.≈ ΣK.sum (λ i → ι (coord y i) K.* e i)
 
   -- The columns span the basis: eᵢ = Σⱼ ι(Aᵢⱼ)·cⱼ.
   record Spans {η} (basis : Basis η) : Set (ℓf Level.⊔ ℓk) where
@@ -169,33 +201,6 @@ module Linear {k} (c : Fin k → K.Carrier) where
     open Probability.AffineUniform group K.+-group finite FK
     open Affine L L-cong L-hom onto public using (affine-uniform; translation-invariant; kernel-size; kernel-nonempty; size-bound)
       renaming (module F to Fibres)
-
-  -- Unique coordinates: Σᵢ ι(aᵢ)·eᵢ has coordinates a.
-  record Independent {η} (basis : Basis η) : Set (ℓf Level.⊔ ℓk) where
-    open Basis basis
-    field
-      coord-cong : ∀ {y y′} → y K.≈ y′ → ∀ i → coord y i F.≈ coord y′ i
-      unique : ∀ (a : Fin η → F.Carrier) i → coord (ΣK.sum (λ i′ → ι (a i′) K.* e i′)) i F.≈ a i
-
-  -- |K| = |F|^η.
-  field-size : ∀ {η} (basis : Basis η) → Independent basis → FK.size ≡ FF.size ^ η
-  field-size {η} basis independent = P.sym (P.trans (P.sym (Masks.size η))
-    (P.trans (P.sym (Finite.sum-one (Masks.finite η)))
-      (P.trans (D.uniform 1 every (λ _ → 1) (λ _ → P.refl))
-        (P.trans (NP.*-identityˡ _) FK.sum-one))))
-    where
-    open Basis basis
-    open Independent independent
-    decode : (Fin η → F.Carrier) → K.Carrier
-    decode a = ΣK.sum (λ i → ι (a i) K.* e i)
-    decode-cong : ∀ {a a′} → (∀ i → a i F.≈ a′ i) → decode a K.≈ decode a′
-    decode-cong h = ΣK.sum-cong-≋ (λ i → K.*-cong (ι-cong (h i)) K.refl)
-    decode-injective : ∀ {a a′} → decode a K.≈ decode a′ → ∀ i → a i F.≈ a′ i
-    decode-injective {a} {a′} h i = F.trans (F.sym (unique a i)) (F.trans (coord-cong h i) (unique a′ i))
-    module D = Map (Masks.finite η) FK decode
-    module DI = D.Injective decode-cong decode-injective
-    every : ∀ y → D.fibre y ≡ 1
-    every y = DI.fibre-at (coord y) y (K.sym (expand y))
 
   -- With unique coordinates: |ker L|·|F|^η = |F|^k, and k ≥ η when |F| ≥ 2.
   module Sizes {η} (basis : Basis η) (spans : Spans basis) (independent : Independent basis) where
@@ -244,3 +249,32 @@ module Evaluation {n k} (positions : Fin k → Vec Bool n) (r : Vec K.Carrier n)
     witness-independent : ∀ W W′ g → FK.Respects g →
       Finite.sum finite (λ m → g (mle (masked W m) r)) ≡ Finite.sum finite (λ m → g (mle (masked W′ m) r))
     witness-independent W W′ g resp = P.trans (uniform W g resp) (P.sym (uniform W′ g resp))
+
+------------------------------------------------------------------------
+-- Spanning certificates under changes of columns.
+
+-- Pointwise equal columns span the same basis.
+spans-cong : ∀ {k} {c c′ : Fin k → K.Carrier} → (∀ j → c j K.≈ c′ j) → ∀ {η} {basis : Basis η} →
+  Linear.Spans c basis → Linear.Spans c′ basis
+spans-cong {c = c} {c′} e sp = record
+  { A = Linear.Spans.A sp
+  ; span = λ i → K.trans (Linear.Spans.span sp i) (ΣK.sum-cong-≋ (λ j → K.*-cong K.refl (e j))) }
+
+-- If s has an inverse t, the columns s·c span whenever c does: the new
+-- coefficients of eᵢ are the old section of t·eᵢ.
+spans-scale : ∀ {k} (c : Fin k → K.Carrier) s t → s K.* t K.≈ K.1# → ∀ {η} (basis : Basis η) →
+  Linear.Spans c basis → Linear.Spans (λ j → s K.* c j) basis
+spans-scale c s t st basis sp = record
+  { A = λ i → section (t K.* e i)
+  ; span = λ i → begin
+      e i                                  ≈⟨ K.sym (K.trans (K.sym (K.*-assoc s t (e i))) (K.trans (K.*-cong st K.refl) (K.*-identityˡ (e i)))) ⟩
+      s K.* (t K.* e i)                    ≈⟨ K.*-cong K.refl (K.sym (section-correct (t K.* e i))) ⟩
+      s K.* Old.L (section (t K.* e i))    ≈⟨ ΣK*.*-distribˡ-sum s (λ j → ι (section (t K.* e i) j) K.* c j) ⟩
+      ΣK.sum (λ j → s K.* (ι (section (t K.* e i) j) K.* c j))
+        ≈⟨ ΣK.sum-cong-≋ (λ j → K.trans (K.sym (K.*-assoc s (ι (section (t K.* e i) j)) (c j)))
+                                 (K.trans (K.*-cong (K.*-comm s (ι (section (t K.* e i) j))) K.refl) (K.*-assoc (ι (section (t K.* e i) j)) s (c j)))) ⟩
+      ΣK.sum (λ j → ι (section (t K.* e i) j) K.* (s K.* c j)) ∎ }
+  where
+  module Old = Linear c
+  open Basis basis
+  open Old.Surjective basis sp using (section; section-correct)
