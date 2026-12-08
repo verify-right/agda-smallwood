@@ -2,7 +2,7 @@
 -- Direct bound for star-placement hiding in SmallWood+ (ePrint 2026/2880,
 -- §5.1, Lemma 2).
 --
--- Masks sit at the all-ones vertex and at a single-coordinate flips of it
+-- Masks sit at the all-ones vertex and at its single-coordinate flips
 -- (k = a + 1 masks), on the first a of ℓ = a + b coordinates. At a point r
 -- with every rᵢ ≠ 0, put c = Πᵢ rᵢ and θᵢ = rᵢ⁻¹ − 1. Then the mask columns
 -- are c·(1, θ₁, …, θ_a) (`Polynomial.Multilinear.χ-flip`), and c is a
