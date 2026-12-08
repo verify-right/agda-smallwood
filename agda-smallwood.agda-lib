@@ -1,3 +1,4 @@
 name: agda-smallwood
 include: src
-depend: standard-library
+depend: standard-library-2.4 agda-number-theory agda-polynomial-algebra agda-probability
+flags: -WnoUnsupportedIndexedMatch
