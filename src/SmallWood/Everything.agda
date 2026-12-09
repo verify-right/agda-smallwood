@@ -43,6 +43,7 @@ import SmallWood.Compiler1Soundness
 import SmallWood.Compiler1Concrete
 import SmallWood.LCSSoundness
 import SmallWood.DECSExtraction
+import SmallWood.Compiler1DECS
 import SmallWood.MultipointRBR
 import SmallWood.DegreeRowsRBR
 import SmallWood.Examples.Probability

@@ -232,7 +232,7 @@ batch-bound (suc m′) err c₀ j ne g gs listing =
 witness : DecsData → Matrix s
 witness (Ps , M) = tabulate (λ r → tabulate (λ j → eval (lookup Ps r) (lookup Ω j)))
 
-module _ (distinct : Distinct (List.tabulate S)) (h : ℕ)
+module Opening (distinct : Distinct (List.tabulate S)) (h : ℕ)
   {RandD : Set} (decs : Scheme DecsData RandD (Fin N) Evaluations)
   (decs-meaning : ∀ d e → Scheme.answer decs d e ≡ evaluations d (S e))
   -- A listing of the h-subsets of S.
