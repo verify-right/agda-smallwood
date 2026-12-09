@@ -7,6 +7,9 @@
 -- λ_T(y) = Σ_{x∈T} y(x)/Π_{z≠x}(x − z).
 --   * `top-low`: tables of polynomials of degree ≤ d have top 0;
 --   * `top-combine`: top is linear;
+--   * `fits-of-top`: conversely, top_T(y) = 0 gives a polynomial of
+--     degree ≤ d fitting y on T; so "top = 0" does not depend on the
+--     order of T;
 --   * `extension`: if top_{B∪x}(y) = 0, the interpolant on the anchor B
 --     (d + 1 nodes) already fits y at x. Hence a table that does not fit
 --     I_B has a (d + 2)-point obstruction B ∪ {x} with nonzero top
@@ -164,6 +167,21 @@ private
   snoc-view (a ∷ b ∷ v) with snoc-view (b ∷ v)
   ... | q , c , e = a ∷ q , c , P.cong (a ∷_) e
 
+-- The converse of `top-low`: a table with top 0 fits a polynomial of
+-- degree ≤ d on T (the interpolant without its top coefficient).
+module _ {d} (T : Vec Carrier (suc (suc d))) (units : Units T) where
+  open Top T units
+
+  fits-of-top : ∀ y → top y ≈ 0# → Σ (Vec Carrier (suc d)) (λ p → ∀ i → y i ≈ eval p (lookup T i))
+  fits-of-top y zero-top with snoc-view (I y)
+  ... | q , c , e = q , λ i → trans (sym (at-nodes T units y i)) (drop (lookup T i))
+    where
+    c≈0 : c ≈ 0#
+    c≈0 = trans (reflexive (P.trans (P.sym (lookup-last q c)) (P.cong (λ v → lookup v (fromℕ (suc d))) (P.sym e)))) zero-top
+    drop : ∀ z → eval (I y) z ≈ eval q z
+    drop z = trans (reflexive (P.cong (λ v → eval v z) e))
+      (trans (eval-snoc q c z) (trans (+-cong refl (trans (*-cong refl c≈0) (zeroʳ _))) (+-identityʳ _)))
+
 module Anchor {d} (B : Vec Carrier (suc d)) (unitsB : Units B) (x : Carrier) (unitsT : Units (B ∷ʳ x)) where
   open Top (B ∷ʳ x) unitsT public
 
@@ -173,22 +191,15 @@ module Anchor {d} (B : Vec Carrier (suc d)) (unitsB : Units B) (x : Carrier) (un
 
   -- If top vanishes on B ∪ {x}, the interpolant on B fits y at x.
   extension : ∀ y → top y ≈ 0# → eval (interpolate B unitsB (λ i → y (inject₁ i))) x ≈ y (fromℕ (suc d))
-  extension y zero-top with snoc-view (I y) in eq
-  ... | q , c , e = begin
-    eval (interpolate B unitsB yB) x     ≈⟨ eval-cong (interpolate B unitsB yB) q (recover B unitsB yB q on-B) x ⟩
-    eval q x                             ≈⟨ sym (drop x) ⟩
-    eval (I y) x                         ≈⟨ trans (reflexive (P.cong (eval (I y)) (P.sym last-node))) (at-nodes (B ∷ʳ x) unitsT y (fromℕ (suc d))) ⟩
+  extension y zero-top with fits-of-top (B ∷ʳ x) unitsT y zero-top
+  ... | p , fits = begin
+    eval (interpolate B unitsB yB) x     ≈⟨ eval-cong (interpolate B unitsB yB) p (recover B unitsB yB p on-B) x ⟩
+    eval p x                             ≈⟨ sym (trans (fits (fromℕ (suc d))) (reflexive (P.cong (eval p) last-node))) ⟩
     y (fromℕ (suc d)) ∎
     where
     yB = λ i → y (inject₁ i)
-    c≈0 : c ≈ 0#
-    c≈0 = trans (reflexive (P.trans (P.sym (lookup-last q c)) (P.cong (λ v → lookup v (fromℕ (suc d))) (P.sym e)))) zero-top
-    drop : ∀ z → eval (I y) z ≈ eval q z
-    drop z = trans (reflexive (P.cong (λ v → eval v z) e))
-      (trans (eval-snoc q c z) (trans (+-cong refl (trans (*-cong refl c≈0) (zeroʳ _))) (+-identityʳ _)))
-    on-B : ∀ i → yB i ≈ eval q (lookup B i)
-    on-B i = trans (sym (at-nodes (B ∷ʳ x) unitsT y (inject₁ i)))
-      (trans (reflexive (P.cong (eval (I y)) (lookup-init B x i))) (drop (lookup B i)))
+    on-B : ∀ i → yB i ≈ eval p (lookup B i)
+    on-B i = trans (fits (inject₁ i)) (reflexive (P.cong (eval p) (lookup-init B x i)))
 
   -- A point that does not fit the anchor interpolant is a (d + 2)-point
   -- obstruction.
