@@ -2,13 +2,12 @@
 -- Soundness of the SmallWood-LCS prove stage relative to extracted
 -- polynomials (ePrint 2026/2880, Fig. 8; the algebraic part of Theorem 4).
 --
--- Extraction interface (`Extraction`): a map `ext` from DECS commitments
--- to data (P, M) ∈ K[X]_{≤dP}^n × K[X]_{≤dQ}, and binding: every opening
--- that passes the DECS check carries the evaluations of ext(com). The
--- degree bounds are part of the type of the extracted data. The extracted
--- witness is W_ext[r][j] = P_r(Ω_j) (`witness`). How the DECS achieves this
--- (Merkle binding, the degree test, the hash-failure event) is the DECS
--- part of Theorem 4 and is not proved here.
+-- Extraction interface (`Sound c d binding`): for the commitment c, data
+-- d = (P, M) ∈ K[X]_{≤dP}^n × K[X]_{≤dQ} such that every opening of c that
+-- passes the DECS check carries the evaluations of d. The degree bounds
+-- are part of the type of d. The extracted witness is
+-- W_ext[r][j] = P_r(Ω_j) (`witness`). For the DECS of Fig. 4 this is
+-- `DECSExtraction.Extractor.ok-binding`.
 --
 -- Challenges: γ uniform on K^m (m = number of constraints), E uniform
 -- among the h-subsets of the N points S (`law`).
@@ -259,13 +258,6 @@ module _ (distinct : Distinct (List.tabulate S)) (h : ℕ)
     (P.trans (length-keep (MR.size-h h) (FW.vectors N)) (FW.fixed-weight-count N h)))
     where import Data.List.Properties as ListP
 
-  -- Extraction interface: binding of DECS openings to ext(com).
-  record Extraction : Set (Level.suc 0ℓ Level.⊔ ℓ) where
-    field
-      ext : D.Com → DecsData
-      binding : ∀ c e a π → D.check c e a π ≡ true →
-        (∀ r → lookup (proj₁ a) r ≈ eval (lookup (proj₁ (ext c)) r) (S e)) × (proj₂ a ≈ eval (proj₂ (ext c)) (S e))
-
   private
     -- D(sᵢ) = 0, as a Boolean.
     root : ∀ {d} → Poly d → Fin N → Bool
@@ -297,15 +289,18 @@ module _ (distinct : Distinct (List.tabulate S)) (h : ℕ)
   ------------------------------------------------------------------------
   -- Soundness relative to an extraction.
 
-  module Sound (X : Extraction) where
-    open Extraction X
+  -- Extraction at the commitment c: data d = (P, M) such that every
+  -- opening of c that passes the DECS check carries the evaluations of d.
+  module Sound (c : D.Com) (d : DecsData)
+    (binding : ∀ e a π → D.check c e a π ≡ true →
+      (∀ r → lookup (proj₁ a) r ≈ eval (lookup (proj₁ d) r) (S e)) × (proj₂ a ≈ eval (proj₂ d) (S e))) where
 
-    module _ (cs : Stmt) (c : D.Com) where
+    module _ (cs : Stmt) where
       private
         m = length cs
-        Ps = proj₁ (ext c)
-        M = proj₂ (ext c)
-        W = witness (ext c)
+        Ps = proj₁ d
+        M = proj₂ d
+        W = witness d
         A : Fin m → Matrix s
         A i = proj₁ (lookup (fromList cs) i)
         b : Fin m → Carrier
@@ -364,7 +359,7 @@ module _ (distinct : Distinct (List.tabulate S)) (h : ℕ)
           open import Relation.Binary.Reasoning.Setoid setoid
           x = S e
           a = proj₁ o
-          bnd = binding c e a (proj₂ o) (proj₁ (∧-true t))
+          bnd = binding e a (proj₂ o) (proj₁ (∧-true t))
           at : ∀ B → paired-at B (proj₁ a) x ≈ eval (paired B Ps) x
           at B = trans (sum-cong-≋ (λ r → *-cong refl (proj₁ bnd r))) (sym (PR.paired-eval B Ps x))
 
