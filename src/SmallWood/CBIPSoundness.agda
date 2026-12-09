@@ -42,7 +42,10 @@ open import Probability.Rational using (Pr; weights; E-cong; indicator)
 open import SmallWood.Interaction using (Spec; done; send; challenge; Transcript; Strategy)
 open import SmallWood.SVCS K ι
 open import SmallWood.CBIP K ι ω ρ
-open import SmallWood.Probability using (Sampler; Law)
+open import SmallWood.Probability using (Sampler; Law; expect)
+open import SmallWood.Statistical using (expect-mono)
+open import Relation.Nullary.Decidable using (Dec; yes; no; does)
+open import Data.Empty using (⊥-elim)
 open import SmallWood.RoundByRound using (Label; here; final; Preserves)
 open import SmallWood.KnowledgeSoundness using (PState; alive; doomed; is-doomed)
 
@@ -260,3 +263,52 @@ module _ {X : Set} {R : X → Vec A ω → Set ℓ} {sh : Shape} {k : ℕ} (ip :
 
     cbip-preserves : Preserves is-doomed ε (rounds sh) cbip-state (publicCoin sh ss)
     cbip-preserves = preserves-unmask is-doomed ε sh ss μ state preserves
+
+------------------------------------------------------------------------
+-- Soundness transfer along masking.
+--
+-- A (malicious) CBIP prover P̄ on the round tree is, after unmasking its
+-- messages, an SC-IP prover `unmaskS μ P̄` facing the same public-coin
+-- law (`expect-unmask`). If the SVCS instance of a masked transcript is
+-- satisfied by (w, μ ++ r), the residual checks hold on the unmasked
+-- transcript (`satisfies-iff`). Hence any bound on the probability that
+-- the residual checks hold, valid for every SC-IP prover, bounds the
+-- probability that the CBIP output instance is satisfied (`cbip-sound`).
+-- This is the use of Lemma 3 in the proofs of Theorems 2–3, stated as a
+-- probability transfer rather than a transfer of state functions.
+
+unmaskS : ∀ sh → Vec Carrier (total sh) → ∀ {B} → Strategy (rounds sh) B → Strategy (rounds sh) B
+unmaskS List.[] μ p = p
+unmaskS ((a , C) List.∷ sh) μ (m̄ , p) = m̄ ⊖ take a μ , λ c → unmaskS sh (drop a μ) (p c)
+
+expect-unmask : ∀ sh ss μ {B} (P̄ : Strategy (rounds sh) B) (g : Transcript (rounds sh) → B → ℚ) →
+  expect (rounds sh) P̄ (publicCoin sh ss) (λ t b → g (unmaskT sh μ t) b) ≡ expect (rounds sh) (unmaskS sh μ P̄) (publicCoin sh ss) g
+expect-unmask List.[] ss μ P̄ g = P.refl
+expect-unmask ((a , C) List.∷ sh) ((n , d , pick) , ss) μ (m̄ , p) g =
+  E-cong {w = weights d} (λ _ → P.refl)
+    (λ i → expect-unmask sh ss (drop a μ) (p (pick i)) (λ t b → g (m̄ ⊖ take a μ , pick i , t) b))
+
+module _ {X : Set} {R : X → Vec A ω → Set ℓ} {sh : Shape} {k : ℕ} (ip : SCIP X R sh k) (ss : Samplers sh) (x : X) (w : Vec A ω)
+  (holds? : ∀ t → Dec (Holds (SCIP.checks ip x (coins sh t)) w (messages sh t)))
+  (μ : Vec Carrier (total sh)) (r : Vec Carrier ρ)
+  (sat? : ∀ t̄ → Dec (Satisfies ω (total sh N.+ ρ) (instance′ {sh = sh} (SCIP.checks ip x (coins sh t̄)) (messages sh t̄)) (w , μ ++ r))) where
+
+  private
+    contained : ∀ t̄ → indicator (does (sat? t̄)) ≤ indicator (does (holds? (unmaskT sh μ t̄)))
+    contained t̄ = go (sat? t̄) (holds? (unmaskT sh μ t̄))
+      where
+      go : ∀ (s : Dec _) (h : Dec _) → indicator (does s) ≤ indicator (does h)
+      go (no _) h = ind-nn (does h)
+        where
+        ind-nn : ∀ b → ℚ.0ℚ ≤ indicator b
+        ind-nn true = QP.nonNegative⁻¹ ℚ.1ℚ
+        ind-nn false = QP.≤-refl
+      go (yes _) (yes _) = QP.≤-refl
+      go (yes s) (no ¬h) = ⊥-elim (¬h (P.subst (λ X → X)
+        (P.sym (P.cong₂ (λ c m → Holds (SCIP.checks ip x c) w m) (coins-unmask sh μ t̄) (messages-unmask sh μ t̄)))
+        (proj₁ (satisfies-iff {sh = sh} (SCIP.checks ip x (coins sh t̄)) w μ r (messages sh t̄)) s)))
+
+  cbip-sound : ∀ {ε} → (∀ {B} (P : Strategy (rounds sh) B) → expect (rounds sh) P (publicCoin sh ss) (λ t _ → indicator (does (holds? t))) ≤ ε) →
+    ∀ {B} (P̄ : Strategy (rounds sh) B) → expect (rounds sh) P̄ (publicCoin sh ss) (λ t̄ _ → indicator (does (sat? t̄))) ≤ ε
+  cbip-sound bound P̄ = QP.≤-trans (expect-mono (rounds sh) P̄ (publicCoin sh ss) (λ t̄ _ → contained t̄))
+    (QP.≤-trans (QP.≤-reflexive (expect-unmask sh ss μ P̄ (λ t _ → indicator (does (holds? t))))) (bound (unmaskS sh μ P̄)))

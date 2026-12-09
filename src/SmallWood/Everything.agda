@@ -38,6 +38,7 @@ import SmallWood.Transition
 import SmallWood.LinearizationRBR
 import SmallWood.LinearizationSoundness
 import SmallWood.SumcheckSoundness
+import SmallWood.SumcheckCBIP
 import SmallWood.MultipointRBR
 import SmallWood.DegreeRowsRBR
 import SmallWood.Examples.Probability
