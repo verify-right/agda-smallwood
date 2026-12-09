@@ -175,6 +175,26 @@ module Table (y : Fin k → Fin N → Carrier) (mk : Fin η → Fin N → Carrie
   passV : Vector N → Vec (Fin k → Carrier) η → Bool
   passV v Γ = atV v (λ T inj → nonzero T inj ∧ pass (λ c → top T inj (y c)) (λ r → top T inj (mk r)) Γ)
 
+  -- passV depends on the entries of Γ only.
+  passV-cong : ∀ v {Γ Γ′ : Vec (Fin k → Carrier) η} → (∀ r c → lookup Γ r c ≡ lookup Γ′ r c) → passV v Γ ≡ passV v Γ′
+  passV-cong v {Γ} {Γ′} e with weight v NP.≟ suc (suc d)
+  ... | no _ = P.refl
+  ... | yes w = P.cong (nonzero T inj ∧_) (rows-cong (λ r → top T inj (mk r)))
+    where
+    T = fix w (support v)
+    inj = fix-injective w (support v) (support-injective v)
+    rows-cong : ∀ (offset : Fin η → Carrier) → pass (λ c → top T inj (y c)) offset Γ ≡ pass (λ c → top T inj (y c)) offset Γ′
+    rows-cong offset = all-rows-cong (λ r → Probability.Finite.same-does (λ z → trans (sym (close r)) z) (λ z → trans (close r) z)
+      ((offset r + sum (λ c → lookup Γ r c * top T inj (y c))) FK.≟ 0#) ((offset r + sum (λ c → lookup Γ′ r c * top T inj (y c))) FK.≟ 0#))
+      where
+      import Probability.Finite
+      close : ∀ r → offset r + sum (λ c → lookup Γ r c * top T inj (y c)) ≈ offset r + sum (λ c → lookup Γ′ r c * top T inj (y c))
+      close r = +-cong refl (Algebra.Properties.CommutativeMonoid.Sum.sum-cong-≋ +-commutativeMonoid (λ c → *-cong (reflexive (e r c)) refl))
+        where import Algebra.Properties.CommutativeMonoid.Sum
+      all-rows-cong : ∀ {m} {b b′ : Fin m → Bool} → (∀ r → b r ≡ b′ r) → all-rows b ≡ all-rows b′
+      all-rows-cong {zero} h = P.refl
+      all-rows-cong {suc m} h = P.cong₂ _∧_ (h zero) (all-rows-cong (λ r → h (suc r)))
+
   -- v names a subset of O' with a nonzero top.
   badV : Vector N → Vector N → Bool
   badV O′ v = atV v (λ T inj → all-rows (λ i → O′ (lookup T i)) ∧ nonzero T inj)

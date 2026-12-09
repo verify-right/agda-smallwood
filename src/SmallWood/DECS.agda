@@ -62,14 +62,14 @@ open import Polynomial.DenseLaws K using (add-eval; scale-eval)
 private
   N = leaves h
 
-  -- ⟨u, v⟩.
-  ⟨_,_⟩ : ∀ {m} → Vec Carrier m → Vec Carrier m → Carrier
-  ⟨ [] , [] ⟩ = 0#
-  ⟨ a ∷ u , b ∷ v ⟩ = a * b + ⟨ u , v ⟩
+-- ⟨u, v⟩.
+⟨_,_⟩ : ∀ {m} → Vec Carrier m → Vec Carrier m → Carrier
+⟨ [] , [] ⟩ = 0#
+⟨ a ∷ u , b ∷ v ⟩ = a * b + ⟨ u , v ⟩
 
-  ⟨⟩-cong : ∀ {m} (u : Vec Carrier m) {v w} → Pointwise _≈_ v w → ⟨ u , v ⟩ ≈ ⟨ u , w ⟩
-  ⟨⟩-cong [] [] = refl
-  ⟨⟩-cong (a ∷ u) (e ∷ es) = +-cong (*-cong refl e) (⟨⟩-cong u es)
+⟨⟩-cong : ∀ {m} (u : Vec Carrier m) {v w} → Pointwise _≈_ v w → ⟨ u , v ⟩ ≈ ⟨ u , w ⟩
+⟨⟩-cong [] [] = refl
+⟨⟩-cong (a ∷ u) (e ∷ es) = +-cong (*-cong refl e) (⟨⟩-cong u es)
 
 -- Σᵢ γᵢ·Pᵢ.
 comb : ∀ {m} → Vec Carrier m → Vec (Poly d₀) m → Poly d₀

@@ -46,6 +46,7 @@ import SmallWood.Compiler1Soundness
 import SmallWood.Compiler1Concrete
 import SmallWood.LCSSoundness
 import SmallWood.DECSExtraction
+import SmallWood.DECSDegree
 import SmallWood.Compiler1DECS
 import SmallWood.Compiler1SumcheckDECS
 import SmallWood.MultipointRBR
