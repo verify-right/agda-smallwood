@@ -173,11 +173,11 @@ module _ (c : Carrier) (cs : List Carrier) (all : c List.∷ cs ≡ elements) wh
   ε : ℚ
   ε = inv (length cs) ℚ.* ofℕ 1
 
-  private
-    0≤ε : 0ℚ ≤ ε
-    0≤ε = QP.nonNegative⁻¹ _ {{QP.nonNeg*nonNeg⇒nonNeg (inv (length cs)) {{inv-nn}} (ofℕ 1) {{ℚ.nonNegative (ofℕ-nonneg 1)}}}}
-      where inv-nn = QP.pos⇒nonNeg (inv (length cs)) {{QP.1/pos⇒pos (ofℕ (suc (length cs))) {{ofℕ-suc-positive (length cs)}}}}
+  0≤ε : 0ℚ ≤ ε
+  0≤ε = QP.nonNegative⁻¹ _ {{QP.nonNeg*nonNeg⇒nonNeg (inv (length cs)) {{inv-nn}} (ofℕ 1) {{ℚ.nonNegative (ofℕ-nonneg 1)}}}}
+    where inv-nn = QP.pos⇒nonNeg (inv (length cs)) {{QP.1/pos⇒pos (ofℕ (suc (length cs))) {{ofℕ-suc-positive (length cs)}}}}
 
+  private
     -- If the claim is false but y₀ + y₁ matches it, at most one r revives it.
     one-root : ∀ {k} (T : Vec Carrier (size (suc k))) cl m → ¬ vsum T ≈ cl → y₀ m + y₁ m ≈ cl →
       FW.count (λ r → does (vsum (fold r (take (size k) T) (drop (size k) T)) ≟ next m r)) (c List.∷ cs) N.≤ 1
@@ -310,10 +310,8 @@ module _ (c : Carrier) (cs : List Carrier) (all : c List.∷ cs ≡ elements) (x
     expect (rounds (shape n)) P̃ (law c cs all n) (λ t _ → indicator (does (holds? x w t))) ≤ ofℕ n ℚ.* ε c cs all
   sound ¬sum P̃ = QP.≤-trans (expect-mono (rounds (shape n)) P̃ (law c cs all n) (λ t _ → leaf t))
     (doomed-budget is-doomed (rounds (shape n)) (state n w x true) (constL (rounds (shape n)) (ε c cs all)) _ (law c cs all n)
-      (Within-const (rounds (shape n)) n (ε c cs all) (0≤ε′) (rounds-n c cs all n))
+      (Within-const (rounds (shape n)) n (ε c cs all) (0≤ε c cs all) (rounds-n c cs all n))
       (preserves c cs all n w x true) root P̃)
     where
-    0≤ε′ : 0ℚ ≤ ε c cs all
-    0≤ε′ = QP.nonNegative⁻¹ _ {{QP.nonNeg*nonNeg⇒nonNeg (inv (length cs)) {{QP.pos⇒nonNeg (inv (length cs)) {{QP.1/pos⇒pos (ofℕ (suc (length cs))) {{ofℕ-suc-positive (length cs)}}}}}} (ofℕ 1) {{ℚ.nonNegative (ofℕ-nonneg 1)}}}}
     root : is-doomed (RBR.here (rounds (shape n)) (state n w x true)) ≡ true
     root rewrite here-state n w x true | dec-false (vsum w ≟ x) ¬sum = P.refl

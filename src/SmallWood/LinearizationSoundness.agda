@@ -121,6 +121,16 @@ private
   Pr-cong : ∀ {n} (d : Distribution n) {a b : Fin n → Bool} → (∀ i → a i ≡ b i) → Pr (weights d) a ≡ Pr (weights d) b
   Pr-cong d eq = E-cong {w = weights d} (λ _ → P.refl) (λ i → P.cong indicator (eq i))
 
+-- (2m − 1)/(|K| − m), with |K| − m = length cs + 1.
+ε-of : List Carrier → ℚ
+ε-of cs = inv (length cs) ℚ.* ofℕ (suc k N.+ k)
+
+0≤ε-of : ∀ cs → 0ℚ ≤ ε-of cs
+0≤ε-of cs = QP.nonNegative⁻¹ _ {{QP.nonNeg*nonNeg⇒nonNeg (inv (length cs)) {{inv-nn}} (ofℕ (suc k N.+ k)) {{ℚ.nonNegative (ofℕ-nonneg (suc k N.+ k))}}}}
+  where
+  inv-nn = QP.pos⇒nonNeg (inv (length cs)) {{QP.1/pos⇒pos (ofℕ (suc (length cs))) {{Probability.Rational.ofℕ-suc-positive (length cs)}}}}
+    where import Probability.Rational
+
 module _ (masks : Fin M → Form ω τ) (extra : Form ω τ) (i : Instance ω τ M) (z : Witness ω τ) where
   open Honest masks extra i z using (p₁; p₂; p₃)
 
@@ -198,16 +208,13 @@ module _ (masks : Fin M → Form ω τ) (extra : Form ω τ) (i : Instance ω τ
     law : Law (spec masks extra i)
     law = λ q′ → listSampler c cs , λ r v → tt
 
-    -- (2m − 1)/(|K| − m).
     ε : ℚ
-    ε = inv (length cs) ℚ.* ofℕ (suc k N.+ k)
+    ε = ε-of cs
+
+    0≤ε : 0ℚ ≤ ε
+    0≤ε = 0≤ε-of cs
 
     private
-      0≤ε : 0ℚ ≤ ε
-      0≤ε = QP.nonNegative⁻¹ _ {{QP.nonNeg*nonNeg⇒nonNeg (inv (length cs)) {{inv-nn}} (ofℕ (suc k N.+ k)) {{ℚ.nonNegative (ofℕ-nonneg (suc k N.+ k))}}}}
-        where
-        inv-nn = QP.pos⇒nonNeg (inv (length cs)) {{QP.1/pos⇒pos (ofℕ (suc (length cs))) {{Probability.Rational.ofℕ-suc-positive (length cs)}}}}
-          where import Probability.Rational
       0≤0 : 0ℚ ≤ ε ℚ.- ε
       0≤0 = QP.≤-reflexive (P.sym (QP.+-inverseʳ ε))
 

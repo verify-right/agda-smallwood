@@ -76,19 +76,7 @@ module _ {X : Set} {R : X → Vec A ω → Set ℓ} {sh : Shape} {m : ℕ} (ip :
     (rel : ∀ {i z} → LinearHolds ω τ {m′} i z → CommitProve.Rel cp i z)
     -- Laws of the linearization and prove stages.
     (llaw : ∀ i → Law (Stage.spec linearize i))
-    (plaw : ∀ y → Law (Reduction.spec (CommitProve.prove cp) y))
-    -- Interface assumptions.
-    (ext : CommitProve.Com cp → Z)
-    (R? : ∀ x w → Dec (R x w))
-    (holds? : ∀ x w t → Dec (Holds (SCIP.checks ip x (coins sh t)) w (messages sh t)))
-    (ε-ip ε-lin ε-P : ℚ) (0≤ε-ip : 0ℚ ≤ ε-ip) (0≤ε-lin : 0ℚ ≤ ε-lin) (0≤ε-P : 0ℚ ≤ ε-P)
-    (ip-sound : ∀ x w → ¬ R x w → ∀ {B} (P : Strategy (rounds sh) B) →
-      expect (rounds sh) P (publicCoin sh ss) (λ t _ → indicator (does (holds? x w t))) ≤ ε-ip)
-    (lin-sound : ∀ i z → ¬ Satisfies ω τ i z → ∀ {B} (P : Strategy (Stage.spec linearize i) B) →
-      expect (Stage.spec linearize i) P (llaw i) (λ t _ → indicator (does (linear? (Stage.verify linearize i t) z))) ≤ ε-lin)
-    (prove-sound : ∀ i com → ¬ LinearHolds ω τ i (ext com) → ∀ {B} (P : Strategy (Reduction.spec (CommitProve.prove cp) (i , com)) B) →
-      expect (Reduction.spec (CommitProve.prove cp) (i , com)) P (plaw (i , com))
-        (λ t _ → indicator (Reduction.verify (CommitProve.prove cp) (i , com) t)) ≤ ε-P) where
+    (plaw : ∀ y → Law (Reduction.spec (CommitProve.prove cp) y)) where
 
     private
       module CP = CommitProve cp
@@ -99,57 +87,68 @@ module _ {X : Set} {R : X → Vec A ω → Set ℓ} {sh : Shape} {m : ℕ} (ip :
       inner-law : ∀ y → Law (Reduction.spec inner y)
       inner-law = law-▹ (carry (cbip ip)) lin-stage (λ _ → publicCoin sh ss) (law-▹ (carry linearize) CP.prove (λ y → llaw (proj₁ y)) plaw)
 
-      0≤ : 0ℚ ≤ ε-lin ℚ.+ ε-P
-      0≤ = QP.≤-trans (QP.≤-reflexive (P.sym (QP.+-identityʳ 0ℚ))) (QP.+-mono-≤ 0≤ε-lin 0≤ε-P)
-
-      false→¬ : ∀ {p} {Q : Set p} (d : Dec Q) → does d ≡ false → ¬ Q
-      false→¬ (no ¬q) _ = ¬q
-
-      -- After a commitment whose extracted witness is outside R, the
-      -- verifier accepts with probability ≤ ε_ip + (ε_lin + ε_P).
-      inner-sound : ∀ x com → ¬ R x (proj₁ (ext com)) → ∀ {B} (P : Strategy (Reduction.spec inner (x , com)) B) →
-        expect (Reduction.spec inner (x , com)) P (inner-law (x , com)) (λ v _ → indicator (Reduction.verify inner (x , com) v))
-          ≤ ε-ip ℚ.+ (ε-lin ℚ.+ ε-P)
-      inner-sound x com ¬r =
-        sound-▹ (carry (cbip ip)) lin-stage (λ _ → publicCoin sh ss) (law-▹ (carry linearize) CP.prove (λ y → llaw (proj₁ y)) plaw)
-          (λ y → does (satisfies? (proj₁ y) (ext (proj₂ y)))) (λ b → b) ε-ip (ε-lin ℚ.+ ε-P) 0≤ (x , com)
-          cbip-step
-          (λ y g → sound-▹ (carry linearize) CP.prove (λ y → llaw (proj₁ y)) plaw
-             (λ y′ → does (linear? (proj₁ y′) (ext (proj₂ y′)))) (λ b → b) ε-lin ε-P 0≤ε-P y
-             (λ P → lin-sound (proj₁ y) (ext (proj₂ y)) (false→¬ (satisfies? (proj₁ y) (ext (proj₂ y))) g) P)
-             (λ y′ g′ → prove-sound (proj₁ y′) (proj₂ y′) (false→¬ (linear? (proj₁ y′) (ext (proj₂ y′))) g′)))
-        where
-        w = proj₁ (ext com)
-        t = proj₂ (ext com)
-        μ = take (total sh) t
-        r′ = drop (total sh) t
-        cbip-step : ∀ {B} (P : Strategy (rounds sh) B) →
-          expect (rounds sh) P (publicCoin sh ss) (λ t̄ _ → indicator (does (satisfies? (instance′ {sh = sh} (SCIP.checks ip x (coins sh t̄)) (messages sh t̄)) (ext com))))
-            ≤ ε-ip
-        cbip-step P = P.subst (λ tt′ → expect (rounds sh) P (publicCoin sh ss)
-              (λ t̄ _ → indicator (does (satisfies? (instance′ {sh = sh} (SCIP.checks ip x (coins sh t̄)) (messages sh t̄)) (w , tt′)))) ≤ ε-ip)
-            (take-drop (total sh) t)
-            (cbip-sound ip ss x w (holds? x w) μ r′ (λ t̄ → satisfies? _ (w , μ ++ r′)) (λ P → ip-sound x w ¬r P) P)
-
     -- The law of the whole protocol.
     law : ∀ x → Law (Reduction.spec C₁ x)
     law = law-▹ (commit-stage CP.commit) inner (λ _ _ → tt) inner-law
 
-    -- Pr[accept ∧ (x, w_ext) ∉ R] ≤ ε_ip + (ε_lin + ε_P), for every prover.
-    compiler1-sound : ∀ x {B} (P : Strategy (Reduction.spec C₁ x) B) →
-      expect (Reduction.spec C₁ x) P (law x)
-        (λ v _ → indicator (Reduction.verify C₁ x v ∧ not (does (R? x (proj₁ (ext (proj₁ v)))))))
-        ≤ ε-ip ℚ.+ (ε-lin ℚ.+ ε-P)
-    compiler1-sound x (com , P) with R? x (proj₁ (ext com))
-    ... | yes _ = QP.≤-trans (QP.≤-reflexive (P.trans
-          (Statistical.expect-cong (Reduction.spec inner (x , com)) P (inner-law (x , com)) (λ v _ → P.cong indicator (BP.∧-zeroʳ (Reduction.verify inner (x , com) v))))
-          (expect-const (Reduction.spec inner (x , com)) P (inner-law (x , com)) 0ℚ)))
-          (QP.≤-trans (QP.≤-reflexive (P.sym (QP.+-identityʳ 0ℚ))) (QP.+-mono-≤ ip-nn 0≤))
-      where
-      import SmallWood.Statistical as Statistical
-      ip-nn : 0ℚ ≤ ε-ip
-      ip-nn = 0≤ε-ip
-    ... | no ¬r = P.subst (_≤ ε-ip ℚ.+ (ε-lin ℚ.+ ε-P))
-          (Statistical.expect-cong (Reduction.spec inner (x , com)) P (inner-law (x , com)) (λ v _ → P.cong indicator (P.sym (BP.∧-identityʳ (Reduction.verify inner (x , com) v)))))
-          (inner-sound x com ¬r P)
-      where import SmallWood.Statistical as Statistical
+    -- Interface assumptions.
+    module _ (ext : CommitProve.Com cp → Z)
+      (R? : ∀ x w → Dec (R x w))
+      (holds? : ∀ x w t → Dec (Holds (SCIP.checks ip x (coins sh t)) w (messages sh t)))
+      (ε-ip ε-lin ε-P : ℚ) (0≤ε-ip : 0ℚ ≤ ε-ip) (0≤ε-lin : 0ℚ ≤ ε-lin) (0≤ε-P : 0ℚ ≤ ε-P)
+      (ip-sound : ∀ x w → ¬ R x w → ∀ {B} (P : Strategy (rounds sh) B) →
+        expect (rounds sh) P (publicCoin sh ss) (λ t _ → indicator (does (holds? x w t))) ≤ ε-ip)
+      (lin-sound : ∀ i z → ¬ Satisfies ω τ i z → ∀ {B} (P : Strategy (Stage.spec linearize i) B) →
+        expect (Stage.spec linearize i) P (llaw i) (λ t _ → indicator (does (linear? (Stage.verify linearize i t) z))) ≤ ε-lin)
+      (prove-sound : ∀ i com → ¬ LinearHolds ω τ i (ext com) → ∀ {B} (P : Strategy (Reduction.spec (CommitProve.prove cp) (i , com)) B) →
+        expect (Reduction.spec (CommitProve.prove cp) (i , com)) P (plaw (i , com))
+          (λ t _ → indicator (Reduction.verify (CommitProve.prove cp) (i , com) t)) ≤ ε-P) where
+
+      private
+        0≤ : 0ℚ ≤ ε-lin ℚ.+ ε-P
+        0≤ = QP.≤-trans (QP.≤-reflexive (P.sym (QP.+-identityʳ 0ℚ))) (QP.+-mono-≤ 0≤ε-lin 0≤ε-P)
+
+        false→¬ : ∀ {p} {Q : Set p} (d : Dec Q) → does d ≡ false → ¬ Q
+        false→¬ (no ¬q) _ = ¬q
+
+        -- After a commitment whose extracted witness is outside R, the
+        -- verifier accepts with probability ≤ ε_ip + (ε_lin + ε_P).
+        inner-sound : ∀ x com → ¬ R x (proj₁ (ext com)) → ∀ {B} (P : Strategy (Reduction.spec inner (x , com)) B) →
+          expect (Reduction.spec inner (x , com)) P (inner-law (x , com)) (λ v _ → indicator (Reduction.verify inner (x , com) v))
+            ≤ ε-ip ℚ.+ (ε-lin ℚ.+ ε-P)
+        inner-sound x com ¬r =
+          sound-▹ (carry (cbip ip)) lin-stage (λ _ → publicCoin sh ss) (law-▹ (carry linearize) CP.prove (λ y → llaw (proj₁ y)) plaw)
+            (λ y → does (satisfies? (proj₁ y) (ext (proj₂ y)))) (λ b → b) ε-ip (ε-lin ℚ.+ ε-P) 0≤ (x , com)
+            cbip-step
+            (λ y g → sound-▹ (carry linearize) CP.prove (λ y → llaw (proj₁ y)) plaw
+               (λ y′ → does (linear? (proj₁ y′) (ext (proj₂ y′)))) (λ b → b) ε-lin ε-P 0≤ε-P y
+               (λ P → lin-sound (proj₁ y) (ext (proj₂ y)) (false→¬ (satisfies? (proj₁ y) (ext (proj₂ y))) g) P)
+               (λ y′ g′ → prove-sound (proj₁ y′) (proj₂ y′) (false→¬ (linear? (proj₁ y′) (ext (proj₂ y′))) g′)))
+          where
+          w = proj₁ (ext com)
+          t = proj₂ (ext com)
+          μ = take (total sh) t
+          r′ = drop (total sh) t
+          cbip-step : ∀ {B} (P : Strategy (rounds sh) B) →
+            expect (rounds sh) P (publicCoin sh ss) (λ t̄ _ → indicator (does (satisfies? (instance′ {sh = sh} (SCIP.checks ip x (coins sh t̄)) (messages sh t̄)) (ext com))))
+              ≤ ε-ip
+          cbip-step P = P.subst (λ tt′ → expect (rounds sh) P (publicCoin sh ss)
+                (λ t̄ _ → indicator (does (satisfies? (instance′ {sh = sh} (SCIP.checks ip x (coins sh t̄)) (messages sh t̄)) (w , tt′)))) ≤ ε-ip)
+              (take-drop (total sh) t)
+              (cbip-sound ip ss x w (holds? x w) μ r′ (λ t̄ → satisfies? _ (w , μ ++ r′)) (λ P → ip-sound x w ¬r P) P)
+
+      -- Pr[accept ∧ (x, w_ext) ∉ R] ≤ ε_ip + (ε_lin + ε_P), for every prover.
+      compiler1-sound : ∀ x {B} (P : Strategy (Reduction.spec C₁ x) B) →
+        expect (Reduction.spec C₁ x) P (law x)
+          (λ v _ → indicator (Reduction.verify C₁ x v ∧ not (does (R? x (proj₁ (ext (proj₁ v)))))))
+          ≤ ε-ip ℚ.+ (ε-lin ℚ.+ ε-P)
+      compiler1-sound x (com , P) with R? x (proj₁ (ext com))
+      ... | yes _ = QP.≤-trans (QP.≤-reflexive (P.trans
+            (Statistical.expect-cong (Reduction.spec inner (x , com)) P (inner-law (x , com)) (λ v _ → P.cong indicator (BP.∧-zeroʳ (Reduction.verify inner (x , com) v))))
+            (expect-const (Reduction.spec inner (x , com)) P (inner-law (x , com)) 0ℚ)))
+            (QP.≤-trans (QP.≤-reflexive (P.sym (QP.+-identityʳ 0ℚ))) (QP.+-mono-≤ 0≤ε-ip 0≤))
+        where import SmallWood.Statistical as Statistical
+      ... | no ¬r = P.subst (_≤ ε-ip ℚ.+ (ε-lin ℚ.+ ε-P))
+            (Statistical.expect-cong (Reduction.spec inner (x , com)) P (inner-law (x , com)) (λ v _ → P.cong indicator (P.sym (BP.∧-identityʳ (Reduction.verify inner (x , com) v)))))
+            (inner-sound x com ¬r P)
+        where import SmallWood.Statistical as Statistical
