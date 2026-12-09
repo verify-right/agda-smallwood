@@ -50,7 +50,9 @@ module _ {ℓ} {S : Setoid 0ℓ ℓ} (FS : Finite S) where
   functions-size k = P.trans (ListP.length-map lookup (Finite.elements (vectors FS k))) (vectors-size FS k)
 
 module Masks (k : ℕ) where
-  group = Algebra.Construct.Pointwise.group (Fin k) F.+-group
+  abelianGroup = Algebra.Construct.Pointwise.abelianGroup (Fin k) F.+-abelianGroup
+  open import Algebra.Bundles using (AbelianGroup)
+  group = AbelianGroup.group abelianGroup
   open import Algebra.Bundles using (Group)
   module G = Group group
 

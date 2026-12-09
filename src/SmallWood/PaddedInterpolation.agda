@@ -92,9 +92,21 @@ private
       (a + u) + (- b - v)      ≈⟨ +-cong refl (R.-‿+-comm b v) ⟩
       (a + u) - (b + v) ∎
 
-  eval-cong : ∀ {k} {c c′ : Mask k} → (∀ i → c i ≈ c′ i) → ∀ x → eval (poly c) x ≈ eval (poly c′) x
-  eval-cong {zero} e x = e Fin.zero
-  eval-cong {suc k} e x = +-cong (e Fin.zero) (*-cong refl (eval-cong (λ i → e (Fin.suc i)) x))
+------------------------------------------------------------------------
+-- Evaluation is additive and respects coefficientwise equality.
+
+eval-add : ∀ {k} (c c′ : Mask k) x → eval (poly (λ i → c i + c′ i)) x ≈ eval (poly c) x + eval (poly c′) x
+eval-add {zero} c c′ x = refl
+eval-add {suc k} c c′ x = trans (+-cong refl (trans (*-cong refl (eval-add (λ i → c (Fin.suc i)) (λ i → c′ (Fin.suc i)) x)) (distribˡ x _ _)))
+  (+-interchange (c Fin.zero) (c′ Fin.zero) _ _)
+  where
+  open import Algebra.Properties.CommutativeSemigroup +-commutativeSemigroup using () renaming (medial to +-interchange)
+
+eval-cong : ∀ {k} {c c′ : Mask k} → (∀ i → c i ≈ c′ i) → ∀ x → eval (poly c) x ≈ eval (poly c′) x
+eval-cong {zero} e x = e Fin.zero
+eval-cong {suc k} e x = +-cong (e Fin.zero) (*-cong refl (eval-cong (λ i → e (Fin.suc i)) x))
+
+private
 
   zero-decidable : ∀ {k} (p : Poly k) → Dec (Zero p)
   zero-decidable (con a) = a FF.≟ 0#
