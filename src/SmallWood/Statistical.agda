@@ -23,7 +23,7 @@ module SmallWood.Statistical where
 
 open import Data.Nat.Base as N using (ℕ)
 open import Data.Fin.Base using (Fin)
-open import Data.Unit.Base using (tt)
+open import Data.Unit.Base using (⊤; tt)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Rational.Base as ℚ using (ℚ; 0ℚ; 1ℚ; _≤_)
 import Data.Rational.Properties as QP
@@ -34,6 +34,8 @@ open import Algebra.Bundles using (CommutativeRing)
 open import Algebra.Properties.CommutativeMonoid.Sum (CommutativeRing.+-commutativeMonoid QP.+-*-commutativeRing) using (∑-comm; sum-cong-≋)
 open import Algebra.Properties.Semiring.Sum (CommutativeRing.semiring QP.+-*-commutativeRing) using (*-distribˡ-sum)
 open import SmallWood.Interaction
+open import Data.Bool.Base using (Bool; true; false)
+import Probability.Rational
 open import SmallWood.Probability using (Sampler; Law; expect; law-⊕; expect-⊕)
 
 -- x and y differ by at most ε.
@@ -205,3 +207,54 @@ simulate-⊕ s f p q σ₁@(n₁ , d₁ , π₁) σ₂ l l′ sim₁ sim₂ τ�
   where
   real-const : Real s p σ₁ l (λ _ → ε₂) ≡ ε₂
   real-const = P.trans (E-cong {w = weights d₁} (λ _ → P.refl) (λ i → expect-const s (p (π₁ i)) l ε₂)) (E-const d₁ ε₂)
+
+------------------------------------------------------------------------
+-- Sequential soundness composition.
+--
+-- Stage 1 (tree s) reaches a "good" transcript (good₁ t = true) with
+-- probability at most ε₁ against every prover. From every non-good stage-1
+-- transcript t, stage 2 (tree f t) makes the event acc happen with
+-- probability at most ε₂ against every prover. Then against every prover
+-- of the composition, acc happens with probability at most ε₂ + ε₁
+-- (`sound-⊕`). A malicious prover of s ⊕ f is arbitrary: its stage-2
+-- behaviour may depend on the whole stage-1 transcript (`prefix` keeps
+-- its stage-1 part).
+
+prefix : ∀ s f {B} → Strategy (s ⊕ f) B → Strategy s ⊤
+prefix done f P = tt
+prefix (send M k) f (m , P) = m , prefix (k m) (λ t → f (m , t)) P
+prefix (challenge C k) f P = λ c → prefix (k c) (λ t → f (c , t)) (P c)
+
+private
+  ind-bounds : ∀ b → (0ℚ ≤ Probability.Rational.indicator b) × (Probability.Rational.indicator b ≤ 1ℚ)
+  ind-bounds true = QP.nonNegative⁻¹ 1ℚ , QP.≤-refl
+  ind-bounds false = QP.≤-refl , QP.nonNegative⁻¹ 1ℚ
+
+module Sequential where
+  open Probability.Rational using (indicator)
+
+  sound-⊕-by : ∀ s (f : Transcript s → Spec) l (l′ : (t : Transcript s) → Law (f t)) (good : Transcript s → Bool)
+    (acc : Transcript (s ⊕ f) → Bool) ε₂ → 0ℚ ≤ ε₂ →
+    (∀ t → good t ≡ false → ∀ {B} (Q : Strategy (f t) B) → expect (f t) Q (l′ t) (λ u _ → indicator (acc (join s f t u))) ≤ ε₂) →
+    ∀ {B} (P : Strategy (s ⊕ f) B) →
+    expect (s ⊕ f) P (law-⊕ s f l l′) (λ v _ → indicator (acc v)) ≤ expect s (prefix s f P) l (λ t _ → indicator (good t)) ℚ.+ ε₂
+  sound-⊕-by done f l l′ good acc ε₂ 0≤ε₂ h₂ P with good tt in g
+  ... | false = QP.≤-trans (h₂ tt g P) (QP.≤-reflexive (P.sym (QP.+-identityˡ ε₂)))
+  ... | true = QP.≤-trans (proj₂ (expect-bounded (f tt) P (l′ tt) (λ v _ → ind-bounds (acc v))))
+                 (QP.≤-trans (QP.≤-reflexive (P.sym (QP.+-identityʳ 1ℚ))) (QP.+-monoʳ-≤ 1ℚ 0≤ε₂))
+  sound-⊕-by (send M k) f l l′ good acc ε₂ 0≤ε₂ h₂ (m , P) =
+    sound-⊕-by (k m) (λ t → f (m , t)) (l m) (λ t → l′ (m , t)) (λ t → good (m , t)) (λ v → acc (m , v)) ε₂ 0≤ε₂ (λ t → h₂ (m , t)) P
+  sound-⊕-by (challenge C k) f ((n , d , pick) , l) l′ good acc ε₂ 0≤ε₂ h₂ P =
+    QP.≤-trans (E-mono (nonneg d) (λ i → sound-⊕-by (k (pick i)) (λ t → f (pick i , t)) (l (pick i)) (λ t → l′ (pick i , t))
+                  (λ t → good (pick i , t)) (λ v → acc (pick i , v)) ε₂ 0≤ε₂ (λ t → h₂ (pick i , t)) (P (pick i))))
+      (QP.≤-reflexive (E-shift d _ ε₂))
+
+  sound-⊕ : ∀ s (f : Transcript s → Spec) l (l′ : (t : Transcript s) → Law (f t)) (good : Transcript s → Bool)
+    (acc : Transcript (s ⊕ f) → Bool) ε₁ ε₂ → 0ℚ ≤ ε₂ →
+    (∀ {B} (P : Strategy s B) → expect s P l (λ t _ → indicator (good t)) ≤ ε₁) →
+    (∀ t → good t ≡ false → ∀ {B} (Q : Strategy (f t) B) → expect (f t) Q (l′ t) (λ u _ → indicator (acc (join s f t u))) ≤ ε₂) →
+    ∀ {B} (P : Strategy (s ⊕ f) B) → expect (s ⊕ f) P (law-⊕ s f l l′) (λ v _ → indicator (acc v)) ≤ ε₁ ℚ.+ ε₂
+  sound-⊕ s f l l′ good acc ε₁ ε₂ 0≤ε₂ h₁ h₂ P =
+    QP.≤-trans (sound-⊕-by s f l l′ good acc ε₂ 0≤ε₂ h₂ P) (QP.+-monoˡ-≤ ε₂ (h₁ (prefix s f P)))
+
+open Sequential public
