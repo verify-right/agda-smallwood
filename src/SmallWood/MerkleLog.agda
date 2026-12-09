@@ -16,12 +16,20 @@
 --     (`CollisionFree`), and the verifier's queries for an opening
 --     (`queries`) are all logged, then an opening (ℓ, path) that climbs to
 --     d is the extracted one: extract log h d i = just ℓ.
--- Bad events (collisions, answers hitting earlier digests) and their
--- probability are not treated here.
+--   * `disagreement`: split the log as log₀ ++ log₁ (log₀: the queries
+--     before the root is sent). Under the hypotheses of `opening-eq` for
+--     the whole log, if the extraction from log₀ does not return the
+--     opened leaf, then some query of log₁ that is fresh (not asked in
+--     log₀) is answered by a digest in `targets log₀ rt` (the root and
+--     the children of the node queries of log₀), a set fixed before log₁.
+-- So the hash-bad event is: a collision in the log, or a fresh answer in
+-- a target set fixed by the earlier history. Its probability is bounded
+-- separately (fresh answers are uniform).
 --
 -- The kernel follows the extractor of VCVio
 -- (CryptoFoundations/MerkleTree/Extractor.lean, finite-log resolution and
--- `opening_eq_of_chainInLogAt`), specialized to complete binary trees of
+-- `opening_eq_of_chainInLogAt`; ExtractionKernel.lean,
+-- `fresh_extractedTarget_of_extractor_disagreement`), specialized to complete binary trees of
 -- height h and first-match resolution; VCVio revision
 -- 28871c55bf70bed7c03b47ee487c647ec2d0291b.
 open import Relation.Binary.Definitions using (DecidableEquality)
@@ -31,6 +39,9 @@ module SmallWood.MerkleLog {D L : Set} (_≟ᴰ_ : DecidableEquality D)
 open import Data.Nat.Base using (ℕ; zero; suc)
 open import Data.Fin.Base as Fin using (Fin)
 open import Data.Sum.Base using (inj₁; inj₂)
+import Data.List.Membership.Propositional.Properties
+import Data.List.Relation.Unary.All.Properties
+open import Relation.Nullary.Negation using (¬_)
 open import Data.Vec.Base using (Vec; []; _∷_)
 open import Data.List.Base using (List; []; _∷_; _++_; map)
 open import Data.List.Membership.Propositional using (_∈_)
@@ -185,3 +196,81 @@ opening-eq log cons cf (suc h) i ℓ (s ∷ p) (q All.∷ qs) d P.refl | inj₂ 
   with node⁻¹-complete log _ (logged cons (node-q s (climb h i′ (leaf ℓ) p)) q)
 ... | (l , r) , found rewrite found with node-injective (cf (logged cons (node-q s (climb h i′ (leaf ℓ) p)) q) (node⁻¹-sound log _ found) P.refl)
 ...   | P.refl , P.refl rewrite sp = opening-eq log cons cf h i′ ℓ p qs _ P.refl
+
+------------------------------------------------------------------------
+-- Disagreement with the extraction at an earlier point of the log.
+
+-- The children of the logged node queries.
+children : Log → List D
+children [] = []
+children ((node-q l r , _) ∷ log) = l ∷ r ∷ children log
+children ((leaf-q _ , _) ∷ log) = children log
+
+-- Digests fixed by the log log₀ and the root rt.
+targets : Log → D → List D
+targets log₀ rt = rt ∷ children log₀
+
+private
+  children-of : ∀ log {l r d} → (node-q l r , d) ∈ log → l ∈ children log × r ∈ children log
+  children-of ((node-q l r , d) ∷ log) (here P.refl) = here P.refl , there (here P.refl)
+  children-of ((node-q _ _ , _) ∷ log) (there m) with children-of log m
+  ... | a , b = there (there a) , there (there b)
+  children-of ((leaf-q _ , _) ∷ log) (there m) = children-of log m
+
+  -- A query logged in log₀ ++ log₁ with answer d, absent from log₀ as a
+  -- query answered d, is a fresh query of log₁ when the log is consistent.
+  fresh-in-suffix : ∀ log₀ log₁ → Consistent (log₀ ++ log₁) → ∀ {q d} → (q , d) ∈ log₀ ++ log₁ → ¬ (q , d) ∈ log₀ →
+    (q , d) ∈ log₁ × ¬ q ∈ queried log₀
+  fresh-in-suffix log₀ log₁ cons {q} {d} m ¬m₀ with Data.List.Membership.Propositional.Properties.∈-++⁻ log₀ m
+  ... | inj₁ m₀ with () ← ¬m₀ m₀
+  ... | inj₂ m₁ = m₁ , λ q₀ → ¬m₀ (P.subst (λ a → (q , a) ∈ log₀) (P.sym (answer-is-hash m)) (logged (Data.List.Relation.Unary.All.Properties.++⁻ˡ log₀ cons) q q₀))
+    where
+    answer-is-hash : ∀ {e} → e ∈ log₀ ++ log₁ → proj₂ e ≡ hash (proj₁ e)
+    answer-is-hash m = All.lookup cons m
+
+  step₁ : ∀ log h d i {l r i′} → node⁻¹ log d ≡ just (l , r) → Fin.splitAt (leaves h) i ≡ inj₁ i′ → extract log (suc h) d i ≡ extract log h l i′
+  step₁ log h d i f e rewrite f | e = P.refl
+
+  step₂ : ∀ log h d i {l r i′} → node⁻¹ log d ≡ just (l , r) → Fin.splitAt (leaves h) i ≡ inj₂ i′ → extract log (suc h) d i ≡ extract log h r i′
+  step₂ log h d i f e rewrite f | e = P.refl
+
+  -- An unresolved logged node query is a fresh query of log₁.
+  step-fresh : ∀ log₀ log₁ → Consistent (log₀ ++ log₁) → ∀ {l r d rt} → (node-q l r , d) ∈ log₀ ++ log₁ → node⁻¹ log₀ d ≡ nothing →
+    d ∈ targets log₀ rt → Σ (Query × D) (λ e → e ∈ log₁ × ¬ proj₁ e ∈ queried log₀ × proj₂ e ∈ targets log₀ rt)
+  step-fresh log₀ log₁ cons {l} {r} {d} m none t with fresh-in-suffix log₀ log₁ cons m (λ m₀ → just≢nothing (P.trans (P.sym (proj₂ (node⁻¹-complete log₀ d m₀))) none))
+    where
+    just≢nothing : ∀ {x : D × D} → ¬ just x ≡ nothing
+    just≢nothing ()
+  ... | m₁ , fresh = (node-q l r , d) , m₁ , fresh , t
+
+-- If the extraction from log₀ does not return the opened leaf, some
+-- fresh query of the later part log₁ is answered by a target of log₀.
+disagreement : ∀ log₀ log₁ → Consistent (log₀ ++ log₁) → CollisionFree (log₀ ++ log₁) →
+  ∀ h i ℓ p → All (_∈ queried (log₀ ++ log₁)) (queries h i ℓ p) → ∀ rt d → d ∈ targets log₀ rt →
+  climb h i (leaf ℓ) p ≡ d → ¬ extract log₀ h d i ≡ just ℓ →
+  Σ (Query × D) (λ e → e ∈ log₁ × ¬ proj₁ e ∈ queried log₀ × proj₂ e ∈ targets log₀ rt)
+disagreement log₀ log₁ cons cf zero i ℓ [] (q All.∷ _) rt d t P.refl ne with leaf⁻¹ log₀ (leaf ℓ) in found
+... | just ℓ′ with () ← ne (P.cong just (leaf-injective
+  (cf (Data.List.Membership.Propositional.Properties.∈-++⁺ˡ (leaf⁻¹-sound log₀ (leaf ℓ) found)) (logged cons (leaf-q ℓ) q) P.refl)))
+... | nothing with fresh-in-suffix log₀ log₁ cons (logged cons (leaf-q ℓ) q) (λ m₀ → just≢nothing (P.trans (P.sym (proj₂ (leaf⁻¹-complete log₀ _ m₀))) found))
+  where
+  just≢nothing : ∀ {x} → ¬ just x ≡ nothing
+  just≢nothing ()
+...   | m₁ , fresh = (leaf-q ℓ , leaf ℓ) , m₁ , fresh , t
+disagreement log₀ log₁ cons cf (suc h) i ℓ (s ∷ p) qs rt d t climbs ne with Fin.splitAt (leaves h) i in sp
+disagreement log₀ log₁ cons cf (suc h) i ℓ (s ∷ p) (q All.∷ qs) rt d t P.refl ne | inj₁ i′ = case (node⁻¹ log₀ (node x s)) P.refl
+  where
+  x = climb h i′ (leaf ℓ) p
+  case : ∀ m → node⁻¹ log₀ (node x s) ≡ m → Σ (Query × D) (λ e → e ∈ log₁ × ¬ proj₁ e ∈ queried log₀ × proj₂ e ∈ targets log₀ rt)
+  case nothing found = step-fresh log₀ log₁ cons (logged cons _ q) found t
+  case (just (l , r)) found with node-injective (cf (Data.List.Membership.Propositional.Properties.∈-++⁺ˡ (node⁻¹-sound log₀ _ found)) (logged cons _ q) P.refl)
+  ... | P.refl , P.refl = disagreement log₀ log₁ cons cf h i′ ℓ p qs rt l (there (proj₁ (children-of log₀ (node⁻¹-sound log₀ _ found)))) P.refl
+    (λ e → ne (P.trans (step₁ log₀ h (node x s) i found sp) e))
+disagreement log₀ log₁ cons cf (suc h) i ℓ (s ∷ p) (q All.∷ qs) rt d t P.refl ne | inj₂ i′ = case (node⁻¹ log₀ (node s x)) P.refl
+  where
+  x = climb h i′ (leaf ℓ) p
+  case : ∀ m → node⁻¹ log₀ (node s x) ≡ m → Σ (Query × D) (λ e → e ∈ log₁ × ¬ proj₁ e ∈ queried log₀ × proj₂ e ∈ targets log₀ rt)
+  case nothing found = step-fresh log₀ log₁ cons (logged cons _ q) found t
+  case (just (l , r)) found with node-injective (cf (Data.List.Membership.Propositional.Properties.∈-++⁺ˡ (node⁻¹-sound log₀ _ found)) (logged cons _ q) P.refl)
+  ... | P.refl , P.refl = disagreement log₀ log₁ cons cf h i′ ℓ p qs rt r (there (proj₂ (children-of log₀ (node⁻¹-sound log₀ _ found)))) P.refl
+    (λ e → ne (P.trans (step₂ log₀ h (node s x) i found sp) e))
