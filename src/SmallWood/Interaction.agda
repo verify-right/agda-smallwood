@@ -131,3 +131,47 @@ compose-complete r₁ r₂ c₁ c₂ x w rel t w₃ r =
   in c₂ _ w₂ (c₁ x w rel _ w₂ run₁) _ w₃ run₂
   where
   module R₁ = Reduction r₁
+
+------------------------------------------------------------------------
+-- Changing the output of a strategy.
+
+map-output : ∀ s {A B} → (A → B) → Strategy s A → Strategy s B
+map-output done f a = f a
+map-output (send M k) f (m , p) = m , map-output (k m) f p
+map-output (challenge C k) f p = λ c → map-output (k c) f (p c)
+
+map-Run : ∀ s {A B} (f : A → B) (p : Strategy s A) t b → Run s (map-output s f p) t b → Σ A (λ a → Run s p t a × f a ≡ b)
+map-Run done f a tt b e = a , P.refl , e
+map-Run (send M k) f (m , p) (.m , t) b (P.refl , r) = let (a , r′ , e) = map-Run (k m) f p t b r in a , (P.refl , r′) , e
+map-Run (challenge C k) f p (c , t) b r = map-Run (k c) f (p c) t b r
+
+------------------------------------------------------------------------
+-- Stages: reductions that keep the witness.
+--
+-- Most steps of a commit-and-prove protocol only transform the public
+-- statement; the committed data and the prover's opening state pass
+-- through. `carry` adds a public part C (e.g. a commitment) and a private
+-- part S (e.g. an opening state) that the stage does not touch.
+
+record Stage (X W X′ : Set) : Set₁ where
+  field
+    spec : X → Spec
+    prover : (x : X) → W → Strategy (spec x) ⊤
+    verify : (x : X) → Transcript (spec x) → X′
+
+StageComplete : ∀ {X W X′} → (X → W → Set) → (X′ → W → Set) → Stage X W X′ → Set
+StageComplete R R′ st = ∀ x w → R x w → ∀ t → Run (spec x) (prover x w) t tt → R′ (verify x t) w
+  where open Stage st
+
+carry : ∀ {X W X′} {C S : Set} → Stage X W X′ → Reduction (X × C) (W × S) (X′ × C) (W × S)
+carry st = record
+  { spec = λ xc → Stage.spec st (proj₁ xc)
+  ; prover = λ xc ws → map-output (Stage.spec st (proj₁ xc)) (λ _ → ws) (Stage.prover st (proj₁ xc) (proj₁ ws))
+  ; verify = λ xc t → Stage.verify st (proj₁ xc) t , proj₂ xc }
+
+carry-complete : ∀ {X W X′} {C S : Set} {R : X → W → Set} {R′ : X′ → W → Set} (st : Stage X W X′)
+  (Link : C → W → S → Set) → StageComplete R R′ st →
+  Complete (λ xc ws → R (proj₁ xc) (proj₁ ws) × Link (proj₂ xc) (proj₁ ws) (proj₂ ws))
+           (λ xc ws → R′ (proj₁ xc) (proj₁ ws) × Link (proj₂ xc) (proj₁ ws) (proj₂ ws)) (carry st)
+carry-complete st Link c (x , k) (w , s) (rel , link) t ws′ r with map-Run (Stage.spec st x) (λ _ → (w , s)) (Stage.prover st x w) t ws′ r
+... | tt , r′ , P.refl = c x w rel t r′ , link
