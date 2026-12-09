@@ -31,6 +31,8 @@ import SmallWood.Interaction
 import SmallWood.Commitment
 import SmallWood.SVCS
 import SmallWood.CBIP
+import SmallWood.Lagrange
+import SmallWood.LinearizationStage
 import SmallWood.Compiler1
 import SmallWood.Compiler2
 import SmallWood.Examples.Compiler1

@@ -20,11 +20,14 @@ module SmallWood.SVCS {ℓ} (K : CommutativeRing 0ℓ ℓ) {A : Set} (ι : A →
 
 open import Data.Vec.Base using (Vec; []; _∷_; _++_; map; replicate; zipWith)
 open import Data.List.Base using (List)
+open import Data.Nat.Base using (zero; suc)
+open import Data.Fin.Base as F using (Fin)
 open import Data.List.Relation.Unary.All using (All)
 import Data.Vec.Relation.Unary.All as VAll
 open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
 
 open CommutativeRing K
+open import Algebra.Properties.CommutativeMonoid.Sum +-commutativeMonoid using (sum)
 open import Relation.Binary.Reasoning.Setoid setoid
 open import Algebra.Properties.Ring ring using (-‿distribʳ-*; -‿+-comm; -0#≈0#)
 
@@ -56,6 +59,15 @@ dot-+ : ∀ {n} (a x y : Vec Carrier n) → dot a (zipWith _+_ x y) ≈ dot a x 
 dot-+ [] [] [] = sym (+-identityˡ 0#)
 dot-+ (a ∷ as) (x ∷ xs) (y ∷ ys) = trans (+-cong (distribˡ a x y) (dot-+ as xs ys)) (medial _ _ _ _)
 
+-- Linearity in the coefficient vector.
+dot-+ˡ : ∀ {n} (a b x : Vec Carrier n) → dot (zipWith _+_ a b) x ≈ dot a x + dot b x
+dot-+ˡ [] [] [] = sym (+-identityˡ 0#)
+dot-+ˡ (a ∷ as) (b ∷ bs) (x ∷ xs) = trans (+-cong (distribʳ x a b) (dot-+ˡ as bs xs)) (medial _ _ _ _)
+
+dot-scale : ∀ {n} k (a x : Vec Carrier n) → dot (map (k *_) a) x ≈ k * dot a x
+dot-scale k [] [] = sym (zeroʳ k)
+dot-scale k (a ∷ as) (x ∷ xs) = trans (+-cong (*-assoc k a x) (dot-scale k as xs)) (sym (distribˡ k _ _))
+
 dot-neg : ∀ {n} (a x : Vec Carrier n) → dot (map -_ a) x ≈ - dot a x
 dot-neg [] [] = sym -0#≈0#
 dot-neg (a ∷ as) (x ∷ xs) = trans (+-cong (sym (-‿distribˡ-* a x)) (dot-neg as xs)) (-‿+-comm _ _)
@@ -79,6 +91,48 @@ module _ (ω τ : ℕ) where
   apply (form a b c) (w , t) = dot a (map ι w) + dot b t + c
 
   -- An instance with m multiplication constraints.
+  -- The linear forms are a K-module; `apply` is linear in the form.
+  zero-form : Form
+  zero-form = form (replicate ω 0#) (replicate τ 0#) 0#
+
+  _⊞_ : Form → Form → Form
+  form a b c ⊞ form a′ b′ c′ = form (zipWith _+_ a a′) (zipWith _+_ b b′) (c + c′)
+
+  _⊡_ : Carrier → Form → Form
+  k ⊡ form a b c = form (map (k *_) a) (map (k *_) b) (k * c)
+
+  -- Σᵢ cᵢ·fᵢ.
+  combine : ∀ {n} → (Fin n → Carrier) → (Fin n → Form) → Form
+  combine {zero} c f = zero-form
+  combine {suc n} c f = (c F.zero ⊡ f F.zero) ⊞ combine (λ i → c (F.suc i)) (λ i → f (F.suc i))
+
+  apply-zero : ∀ z → apply zero-form z ≈ 0#
+  apply-zero (w , t) = trans (+-cong (trans (+-cong (dot-zeros (map ι w)) (dot-zeros t)) (+-identityˡ 0#)) refl) (+-identityˡ 0#)
+
+  apply-⊞ : ∀ f g z → apply (f ⊞ g) z ≈ apply f z + apply g z
+  apply-⊞ (form a b c) (form a′ b′ c′) (w , t) = begin
+    (dot (zipWith _+_ a a′) W + dot (zipWith _+_ b b′) t) + (c + c′)
+      ≈⟨ +-cong (+-cong (dot-+ˡ a a′ W) (dot-+ˡ b b′ t)) refl ⟩
+    ((dot a W + dot a′ W) + (dot b t + dot b′ t)) + (c + c′)
+      ≈⟨ +-cong (medial _ _ _ _) refl ⟩
+    ((dot a W + dot b t) + (dot a′ W + dot b′ t)) + (c + c′)
+      ≈⟨ medial _ _ _ _ ⟩
+    ((dot a W + dot b t) + c) + ((dot a′ W + dot b′ t) + c′) ∎
+    where W = map ι w
+
+  apply-⊡ : ∀ k f z → apply (k ⊡ f) z ≈ k * apply f z
+  apply-⊡ k (form a b c) (w , t) = begin
+    (dot (map (k *_) a) W + dot (map (k *_) b) t) + k * c
+      ≈⟨ +-cong (+-cong (dot-scale k a W) (dot-scale k b t)) refl ⟩
+    (k * dot a W + k * dot b t) + k * c   ≈⟨ +-cong (sym (distribˡ k _ _)) refl ⟩
+    k * (dot a W + dot b t) + k * c       ≈⟨ sym (distribˡ k _ _) ⟩
+    k * ((dot a W + dot b t) + c) ∎
+    where W = map ι w
+
+  apply-combine : ∀ {n} (c : Fin n → Carrier) f z → apply (combine c f) z ≈ sum (λ i → c i * apply (f i) z)
+  apply-combine {zero} c f z = apply-zero z
+  apply-combine {suc n} c f z = trans (apply-⊞ (c F.zero ⊡ f F.zero) (combine (λ i → c (F.suc i)) (λ i → f (F.suc i))) z) (+-cong (apply-⊡ (c F.zero) (f F.zero) z) (apply-combine (λ i → c (F.suc i)) (λ i → f (F.suc i)) z))
+
   record Instance (m : ℕ) : Set where
     field
       linear : List (Form × Carrier)
