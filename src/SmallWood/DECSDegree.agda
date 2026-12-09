@@ -82,7 +82,7 @@ open import SmallWood.Commitment using (Scheme)
 open import SmallWood.Transition using () renaming (inv to inv′)
 
 open CommutativeRing K hiding (zero)
-open import Polynomial.Dense K using (Poly; con; _▹_; eval)
+open import Polynomial.DenseLaws K using (Poly; eval; toVec; fromVec; to-from; eval-toVec)
 import Polynomial.Vector semiring as V
 open import Algebra.Properties.CommutativeMonoid.Sum +-commutativeMonoid using (sum)
 
@@ -142,20 +142,16 @@ record HashTable (ε-H : ℚ) : Set₁ where
 
 private
   toV : ∀ {d} → Poly d → Vec Carrier (suc d)
-  toV (con a) = a ∷ []
-  toV (a ▹ p) = a ∷ toV p
+  toV = toVec
 
   toV-eval : ∀ {d} (p : Poly d) x → eval p x ≈ V.eval (toV p) x
-  toV-eval (con a) x = sym (trans (+-cong refl (zeroʳ x)) (+-identityʳ a))
-  toV-eval (a ▹ p) x = +-cong refl (*-cong refl (toV-eval p x))
+  toV-eval p x = sym (eval-toVec p x)
 
   fromV : ∀ {d} → Vec Carrier (suc d) → Poly d
-  fromV {zero} (a ∷ []) = con a
-  fromV {suc d} (a ∷ v) = a ▹ fromV v
+  fromV = fromVec
 
   fromV-eval : ∀ {d} (v : Vec Carrier (suc d)) x → eval (fromV v) x ≈ V.eval v x
-  fromV-eval {zero} (a ∷ []) x = sym (trans (+-cong refl (zeroʳ x)) (+-identityʳ a))
-  fromV-eval {suc d} (a ∷ v) x = +-cong refl (*-cong refl (fromV-eval v x))
+  fromV-eval v x = trans (sym (eval-toVec (fromVec v) x)) (reflexive (P.cong (λ u → V.eval u x) (to-from v)))
 
   ⟨⟩-sum : ∀ {m} (u v : Vec Carrier m) → ⟨ u , v ⟩ ≈ sum (λ c → lookup u c * lookup v c)
   ⟨⟩-sum [] [] = refl

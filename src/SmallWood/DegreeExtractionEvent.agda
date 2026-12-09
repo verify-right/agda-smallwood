@@ -66,6 +66,7 @@ open import Polynomial.Newton K using (interpolate; at-nodes)
 open import Polynomial.Vector semiring using (eval)
 open import Probability.FixedWeight using (Vector; weight; vectors; cons; tail)
 open import SmallWood.Support
+open import SmallWood.CoefficientPad K using (pad; eval-pad)
 open import SmallWood.DegreeExtraction K no-zero-divisors 𝔼 apart d using (Injective; nodes; nodes-units; Fits; top; module Anchor)
 open import SmallWood.DegreeTest K no-zero-divisors using (module Top)
 open import SmallWood.DegreeRowsUniform K FK inv inverse using (all-rows; pass; rows; pass-bound)
@@ -112,19 +113,6 @@ private
   insert-cases j a x h with x FinP.≟ j
   ... | yes e = Data.Sum.Base.inj₁ e
   ... | no _ = Data.Sum.Base.inj₂ h
-
-  -- Zero-padding a coefficient vector keeps its values.
-  pad : ∀ {w m} → w ≤ m → Vec Carrier w → Vec Carrier m
-  pad z≤n [] = replicate _ 0#
-  pad (s≤s le) (x ∷ xs) = x ∷ pad le xs
-
-  eval-zeros : ∀ m x → eval (replicate m 0#) x ≈ 0#
-  eval-zeros zero x = refl
-  eval-zeros (suc m) x = trans (+-cong refl (trans (*-cong refl (eval-zeros m x)) (zeroʳ x))) (+-identityʳ 0#)
-
-  eval-pad : ∀ {w m} (le : w ≤ m) xs x → eval (pad le xs) x ≈ eval xs x
-  eval-pad {m = m} z≤n [] x = eval-zeros m x
-  eval-pad (s≤s le) (a ∷ xs) x = +-cong refl (*-cong refl (eval-pad le xs x))
 
   ∧-split : ∀ a b → a ∧ b ≡ true → a ≡ true × b ≡ true
   ∧-split true true _ = P.refl , P.refl
