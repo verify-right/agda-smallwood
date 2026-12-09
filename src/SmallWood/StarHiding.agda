@@ -19,7 +19,12 @@
 --   #bad + n₀^ℓ ≤ N^ℓ + Σ_{φ∈Φ} c_φ^a · N^b,
 -- where N = |K|, n₀ = #{x ≠ 0}, c_φ = #{x ≠ 0 : φ(x⁻¹ − 1) = 0}.
 -- Every good point hides: the masked evaluation is uniform on K
--- (`good-uniform`). Dividing by N^ℓ, the failure probability is at most
+-- (`good-witness-independent`). `View.real-bound` and
+-- `View.simulated-bound` compare the joint view (r, masked evaluation)
+-- with (r, uniform y) for any 0/1 test: the scaled counts differ by at
+-- most N·q^(a+1)·#bad, the counting form of
+-- `Probability.Distance.good-view-bound`. This covers one masked
+-- evaluation, not the whole transcript. Dividing by N^ℓ, the failure probability is at most
 -- 1 − (1 − 1/N)^ℓ + Σ_φ (c_φ/N)^a, at most ℓ/N + |Φ|·((N/q − 1)/N)^a when
 -- c_φ = N/q − 1 (the kernel of a surjective φ, without −1). The published
 -- Lemma 2 has 4ℓ/N + 2q^(−(k−η+1)).
@@ -62,6 +67,7 @@ import Data.List.Relation.Unary.All
 import Data.List.Properties
 import Probability.FixedWeight
 import Probability.Finite
+import Probability.ListTotals
 import Algebra.Properties.Ring
 import Algebra.Properties.Group
 import Algebra.Properties.CommutativeSemigroup
@@ -309,6 +315,75 @@ module Star (a b : ℕ) where
         Finite.sum (H.Masks.finite (suc a)) (λ m → g (Polynomial.Multilinear.mle K (At.masked r W m) r)) ≡
         Finite.sum (H.Masks.finite (suc a)) (λ m → g (Polynomial.Multilinear.mle K (At.masked r W′ m) r))
       good-witness-independent r good = At.Hidden.witness-independent r basis (good-spans r good)
+
+      ------------------------------------------------------------------
+      -- Joint view (r, masked evaluation) against (r, uniform y ∈ K).
+      -- Counts are scaled to the common denominator N·q^(a+1): the real
+      -- experiment weighs each (r, m) by N, the simulator each (r, y) by
+      -- q^(a+1). A test T(r, y) ∈ {0, 1} respects ≈ in y.
+
+      private
+        Q = FF.size ^ suc a
+        Mk = H.Masks.finite (suc a)
+        evaluation : Vec K.Carrier ℓ → _ → _ → K.Carrier
+        evaluation r W m = Polynomial.Multilinear.mle K (At.masked r W m) r
+
+      real : ∀ W (T : Vec K.Carrier ℓ → K.Carrier → ℕ) → Vec K.Carrier ℓ → ℕ
+      real W T r = N * Finite.sum Mk (λ m → T r (evaluation r W m))
+
+      simulated : (T : Vec K.Carrier ℓ → K.Carrier → ℕ) → Vec K.Carrier ℓ → ℕ
+      simulated T r = Q * FK.sum (T r)
+
+      module View W (T : Vec K.Carrier ℓ → K.Carrier → ℕ) (T-≤ : ∀ r y → T r y ≤ 1)
+        (T-resp : ∀ r → FK.Respects (T r)) where
+
+        private
+          sum-≤ : ∀ {s} {S} (FS : Finite {s} S) (g : _ → ℕ) → (∀ x → g x ≤ 1) → Finite.sum FS g ≤ Finite.size FS
+          sum-≤ FS g le = P.subst (Finite.sum FS g ≤_) (Finite.sum-one FS)
+            (Probability.Finite.total-mono le (Finite.elements FS))
+
+          good-equal : ∀ r → Good r → real W T r ≡ simulated T r
+          good-equal r g = begin-equality
+            N * Finite.sum Mk (λ m → T r (evaluation r W m))  ≡⟨ P.cong (N *_) (Hd.uniform W (T r) (T-resp r)) ⟩
+            N * (Hd.Fibres.fibre K.0# * FK.sum (T r))          ≡⟨ P.sym (NP.*-assoc N _ _) ⟩
+            N * Hd.Fibres.fibre K.0# * FK.sum (T r)            ≡⟨ P.cong (_* FK.sum (T r)) (P.trans (NP.*-comm N _) (P.trans Hd.kernel-size (H.Masks.size (suc a)))) ⟩
+            Q * FK.sum (T r) ∎
+            where
+            open NP.≤-Reasoning
+            module Hd = At.Hidden r basis (good-spans r g)
+
+          real-≤ : ∀ r → real W T r ≤ N * Q
+          real-≤ r = NP.*-monoʳ-≤ N (P.subst (Finite.sum Mk (λ m → T r (evaluation r W m)) ≤_) (H.Masks.size (suc a))
+            (sum-≤ Mk (λ m → T r (evaluation r W m)) (λ m → T-≤ r (evaluation r W m))))
+
+          simulated-≤ : ∀ r → simulated T r ≤ N * Q
+          simulated-≤ r = P.subst (simulated T r ≤_) (NP.*-comm Q N) (NP.*-monoʳ-≤ Q (sum-≤ FK (T r) (T-≤ r)))
+
+        -- Pointwise: equal at good r, both in [0, N·Q] at bad r.
+        real-point : ∀ r → real W T r ≤ simulated T r + N * Q * bad r
+        real-point r with good? r
+        ... | yes g = NP.≤-trans (NP.≤-reflexive (good-equal r g)) (NP.m≤m+n _ _)
+        ... | no _ = NP.≤-trans (NP.≤-trans (real-≤ r) (NP.≤-reflexive (P.sym (NP.*-identityʳ (N * Q))))) (NP.m≤n+m _ _)
+
+        simulated-point : ∀ r → simulated T r ≤ real W T r + N * Q * bad r
+        simulated-point r with good? r
+        ... | yes g = NP.≤-trans (NP.≤-reflexive (P.sym (good-equal r g))) (NP.m≤m+n _ _)
+        ... | no _ = NP.≤-trans (NP.≤-trans (simulated-≤ r) (NP.≤-reflexive (P.sym (NP.*-identityʳ (N * Q))))) (NP.m≤n+m _ _)
+
+        private
+          lift : ∀ {u v} → (∀ r → u r ≤ v r + N * Q * bad r) → Σv u ≤ Σv v + N * Q * Σv bad
+          lift {u} {v} le = NP.≤-trans (Probability.Finite.total-mono le (Finite.elements (vectors FK ℓ)))
+            (NP.≤-reflexive (P.trans (Probability.FixedWeight.total-+ v (λ r → N * Q * bad r) (Finite.elements (vectors FK ℓ)))
+              (P.cong (Σv v +_) (Probability.ListTotals.total-scale (N * Q) bad (Finite.elements (vectors FK ℓ))))))
+
+        -- Two-sided bound: the scaled acceptance counts of the real and
+        -- simulated joint views differ by at most N·Q·#bad, i.e. the
+        -- normalized test error is at most #bad/N^ℓ.
+        real-bound : Σv (real W T) ≤ Σv (simulated T) + N * Q * Σv bad
+        real-bound = lift real-point
+
+        simulated-bound : Σv (simulated T) ≤ Σv (real W T) + N * Q * Σv bad
+        simulated-bound = lift simulated-point
 
 ------------------------------------------------------------------------
 -- c_φ + 1 = #{θ : φ(θ) = 0}: the arm ratios x ↦ x⁻¹ − 1 biject K ∖ {0}
