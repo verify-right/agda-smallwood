@@ -17,6 +17,9 @@ open import Data.Nat.Base using (ℕ)
 open import Data.Vec.Base using (Vec)
 import Polynomial.Newton
 import Algebra.Bundles
+import Probability.Finite
+import Relation.Nullary.Decidable
+import Data.Bool.Base
 module SmallWood.PACSChallenge {ℓf} (F : CommutativeRing 0ℓ ℓf) (FF : Finite (CommutativeRing.setoid F))
   {s : ℕ} (Ω : Vec (CommutativeRing.Carrier F) s) (units : Polynomial.Newton.Units F Ω)
   where
@@ -114,3 +117,40 @@ violation-visible Fv i* nz with FinP.any? (λ k → ¬? (moments Fv k FF.≟ 0#)
   zero-at k with moments Fv k FF.≟ 0#
   ... | yes z = z
   ... | no n = ⊥-elim (none (k , n))
+
+------------------------------------------------------------------------
+-- The verifier's tests on a sent Q against the honest Q* (Fig. 6, step 8).
+
+module Acceptance {k h : ℕ} (E′ : Vec Carrier h) where
+  open import Data.Bool.Base using (Bool; _∧_; not)
+  import Data.Vec.Relation.Binary.Pointwise.Inductive as PW
+  import Data.Vec.Relation.Unary.All as All
+  open import Polynomial.Vector (CommutativeRing.semiring F) using (eval-cong)
+  open import SmallWood.PIOPSoundness using ([_]; accept-split)
+  import Data.Nat.Base as N
+
+  -- Q = Q* coefficientwise.
+  same : Vec Carrier k → Vec Carrier k → Bool
+  same Q Q* = does (PW.decidable FF._≟_ Q Q*)
+
+  -- Step 8(a): Q and Q* agree at every opened point.
+  agree : Vec Carrier k → Vec Carrier k → Bool
+  agree Q Q* = does (All.all? (λ e → eval Q e FF.≟ eval Q* e) E′)
+
+  -- Step 8(b): Σ_{ω∈Ω} Q(ω) = 0.
+  sums-to-zero : Vec Carrier k → Bool
+  sums-to-zero Q = does (sum (λ i → eval Q (lookup Ω i)) FF.≟ 0#)
+
+  -- Accept ≤ [Σ_Ω Q* = 0] + [Q ≠ Q* and Q agrees with Q* on E′].
+  accept-decomposition : ∀ Q Q* → [ agree Q Q* ∧ sums-to-zero Q ] N.≤ [ sums-to-zero Q* ] N.+ [ not (same Q Q*) ∧ agree Q Q* ]
+  accept-decomposition Q Q* = accept-split (same Q Q*) (agree Q Q*) (sums-to-zero Q) (sums-to-zero Q*) transfer
+    where
+    transfer : same Q Q* P.≡ Data.Bool.Base.true → sums-to-zero Q P.≡ sums-to-zero Q*
+    transfer s = Probability.Finite.same-does (λ z → trans (sym (sums (witness (PW.decidable FF._≟_ Q Q*) s))) z)
+      (λ z → trans (sums (witness (PW.decidable FF._≟_ Q Q*) s)) z) (sum (λ i → eval Q (lookup Ω i)) FF.≟ 0#) (sum (λ i → eval Q* (lookup Ω i)) FF.≟ 0#)
+      where
+      witness : ∀ {a} {X : Set a} (d : Relation.Nullary.Decidable.Dec X) → does d P.≡ Data.Bool.Base.true → X
+      witness (yes x) _ = x
+      witness (no _) ()
+      sums : PW.Pointwise _≈_ Q Q* → sum (λ i → eval Q (lookup Ω i)) ≈ sum (λ i → eval Q* (lookup Ω i))
+      sums e = Σ.sum-cong-≋ (λ i → eval-cong Q Q* (λ l → PW.lookup e l) (lookup Ω i))

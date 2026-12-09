@@ -99,3 +99,25 @@ union-bound FX FY w accept wrong pass P₁ Q₁ P₂ Q₂ split batch roots = be
   shape = solve 5 (λ a y b q₁ q₂ → (a :* y :+ b) :* (q₁ :* q₂) := a :* q₁ :* (q₂ :* y) :+ b :* q₂ :* q₁) P.refl
   total : ∀ p₁ w q₂ y p₂ q₁ → p₁ * w * (q₂ * y) + p₂ * y * w * q₁ ≡ (p₁ * q₂ + p₂ * q₁) * w * y
   total = solve 6 (λ p₁ w q₂ y p₂ q₁ → p₁ :* w :* (q₂ :* y) :+ p₂ :* y :* w :* q₁ := (p₁ :* q₂ :+ p₂ :* q₁) :* w :* y) P.refl
+
+------------------------------------------------------------------------
+-- The acceptance event splits into the two terms of `union-bound`.
+
+open import Data.Bool.Base using (Bool; true; false; _∧_; not; if_then_else_)
+import Data.Nat.Base
+
+-- [b] as 0/1.
+[_] : Bool → ℕ
+[ b ] = if b then 1 else 0
+
+-- The verifier accepts when Q agrees with the honest Q* at the opened
+-- points and Σ_Ω Q = 0. If Q = Q*, the second test is Σ_Ω Q* = 0 (the
+-- batch passes); otherwise Q ≠ Q* agrees with Q* at every opened point.
+accept-split : ∀ same agree z z* → (same ≡ true → z ≡ z*) →
+  [ agree ∧ z ] ≤ [ z* ] + [ not same ∧ agree ]
+accept-split true agree z z* e with e P.refl
+accept-split true false z z* e | _ = Data.Nat.Base.z≤n
+accept-split true true z .z e | P.refl = NP.≤-reflexive (P.sym (NP.+-identityʳ [ z ]))
+accept-split false false z z* e = Data.Nat.Base.z≤n
+accept-split false true false z* e = Data.Nat.Base.z≤n
+accept-split false true true z* e = NP.m≤n+m 1 [ z* ]
