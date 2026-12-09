@@ -13,8 +13,8 @@
 --     I_A(y) of y on A takes the value y(x) at 𝔼[x].
 -- So if every (d + 2)-subset of an index set S that contains A has top 0,
 -- the degree-≤ d polynomial I_A(y) fits y on all of S. The probabilistic
--- part (each nonzero top survives the η challenge rows with probability
--- |K|^(−η)) is in `SmallWood.DegreeExtractionBound`.
+-- part (a nonzero top survives the η challenge rows with probability
+-- |K|^(−η)) is `SmallWood.DegreeRowsUniform.pass-bound`.
 -- Assumptions: K a commutative ring; the points are pairwise apart
 -- (differences invertible).
 open import Level using (0ℓ)
