@@ -13,6 +13,7 @@ import SmallWood.PaddedInterpolation
 import SmallWood.MaskingSimulation
 import SmallWood.Examples.Hiding
 import SmallWood.Examples.ConditionalView
+import SmallWood.Examples.ProofRepairs
 import SmallWood.Batching
 import SmallWood.Examples.Batching
 import SmallWood.Transcript
