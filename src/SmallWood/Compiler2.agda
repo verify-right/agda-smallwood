@@ -35,6 +35,7 @@ open import Relation.Nullary.Decidable using (does; yes; no)
 open import Relation.Binary.PropositionalEquality as P using (_≡_)
 open import SmallWood.Interaction
 open import SmallWood.Commitment
+open import SmallWood.Conjunction using (pairCP)
 open import SmallWood.SVCS K ι
 open import SmallWood.CBIP K ι ω ρ
 
@@ -128,3 +129,78 @@ module _ {X : Set} {R : X → Vec A ω → Set ℓ} {sh : Shape} {m : ℕ} (ip :
             (compose-complete {R₂ = Linked Good} {R₃ = Accept} (carry (claim-split {m′})) (prove sc (λ qs → qs) good)
               (carry-complete {R = LinearHolds ω τ {m′}} {R′ = Good} (claim-split {m′}) (Committed sc) claim-complete)
               (prove-complete sc (λ qs → qs) good))))
+
+  ------------------------------------------------------------------------
+  -- Compiler 2 for commit-and-prove systems.
+
+  -- The claims as two statement lists: the MPCS queries and the LCS queries.
+  queries₁ : ∀ cs → Transcript (values cs) → List Q₁
+  queries₁ [] tt = []
+  queries₁ ((f , y) ∷ cs) (v , t) = (Form.on-w f , v) ∷ queries₁ cs t
+
+  queries₂ : ∀ cs → Transcript (values cs) → List Q₂
+  queries₂ [] tt = []
+  queries₂ ((f , y) ∷ cs) (v , t) = ((Form.on-t f , Form.const f + v) , y) ∷ queries₂ cs t
+
+  claim-pairs : ∀ {m′} → Stage (Instance ω τ m′) Z (List Q₁ × List Q₂)
+  claim-pairs = record
+    { spec = λ i → values (Instance.linear i)
+    ; prover = λ i z → claims (proj₁ z) (Instance.linear i)
+    ; verify = λ i t → queries₁ (Instance.linear i) t , queries₂ (Instance.linear i) t }
+
+  -- ⟨a, ι(w)⟩ = v and ⟨b, t⟩ + c = y.
+  Holds₁ : List Q₁ → Vec A ω → Set ℓ
+  Holds₁ qs w = All (λ q → dot (proj₁ q) (map ι w) ≈ proj₂ q) qs
+
+  Holds₂ : List Q₂ → Vec Carrier τ → Set ℓ
+  Holds₂ qs t = All (λ q → dot (proj₁ (proj₁ q)) t + proj₂ (proj₁ q) ≈ proj₂ q) qs
+
+  claim-pairs-complete : ∀ {m′} → StageComplete (LinearHolds ω τ {m′}) (λ qs z → Holds₁ (proj₁ qs) (proj₁ z) × Holds₂ (proj₂ qs) (proj₂ z)) (claim-pairs {m′})
+  claim-pairs-complete i (w , t) holds tr r = go (Instance.linear i) holds tr r
+    where
+    go : ∀ cs → All (λ fv → apply ω τ (proj₁ fv) (w , t) ≈ proj₂ fv) cs → ∀ tr →
+      Run (values cs) (claims w cs) tr tt → Holds₁ (queries₁ cs tr) w × Holds₂ (queries₂ cs tr) t
+    go [] [] tt _ = [] , []
+    go ((form a b c , y) ∷ cs) (h ∷ hs) (.(dot a (map ι w)) , tr) (P.refl , r) =
+      (refl ∷ proj₁ rest) , (target ∷ proj₂ rest)
+      where
+      W = dot a (map ι w)
+      rest = go cs hs tr r
+      target : dot b t + (c + W) ≈ y
+      target = begin
+        dot b t + (c + W)     ≈⟨ +-cong refl (+-comm c W) ⟩
+        dot b t + (W + c)     ≈⟨ sym (+-assoc _ W c) ⟩
+        (dot b t + W) + c     ≈⟨ +-cong (+-comm _ W) refl ⟩
+        (W + dot b t) + c     ≈⟨ h ⟩
+        y ∎
+
+  module _ {m′ : ℕ} (linearize : Stage (Instance ω τ m) Z (Instance ω τ m′))
+    (linearize-complete : StageComplete (Satisfies ω τ) (LinearHolds ω τ {m′}) linearize)
+    {R₁ R₂ : Set} {r₁ r₂} (cp₁ : CommitProve (Vec A ω) R₁ (List Q₁) r₁) (cp₂ : CommitProve (Vec Carrier τ) R₂ (List Q₂) r₂)
+    (rel₁ : ∀ {qs w} → Holds₁ qs w → CommitProve.Rel cp₁ qs w)
+    (rel₂ : ∀ {qs t} → Holds₂ qs t → CommitProve.Rel cp₂ qs t) where
+
+    private
+      cp = pairCP cp₁ cp₂
+      open CommitProve cp using (commit) renaming (Rel to Relᵖ; prove to prove-cp; prove-complete to prove-cp-complete)
+      Accept′ : Bool → ⊤ → Set
+      Accept′ b _ = b ≡ true
+      Linked : ∀ {Y : Set} {l} → (Y → Z → Set l) → Y × CommitProve.Com cp → Z × CommitProve.State cp → Set l
+      Linked Q yc zs = Q (proj₁ yc) (proj₁ zs) × Opens commit (proj₂ yc) (proj₁ zs) (proj₂ zs)
+      Split : List Q₁ × List Q₂ → Z → Set ℓ
+      Split qs z = Holds₁ (proj₁ qs) (proj₁ z) × Holds₂ (proj₂ qs) (proj₂ z)
+
+    compiler2-cp : Reduction X (Z × (R₁ × R₂)) Bool ⊤
+    compiler2-cp = commit-stage commit ▹ (carry (cbip ip) ▹ (carry linearize ▹ (carry (claim-pairs {m′}) ▹ prove-cp)))
+
+    compiler2-cp-complete : Complete (λ x zρ → R x (proj₁ (proj₁ zρ))) Accept′ compiler2-cp
+    compiler2-cp-complete =
+      compose-complete {R₂ = Linked (λ x z → R x (proj₁ z))} {R₃ = Accept′} (commit-stage commit) _ (commit-complete commit (λ x z → R x (proj₁ z)))
+        (compose-complete {R₂ = Linked (Satisfies ω τ)} {R₃ = Accept′} (carry (cbip ip)) _
+          (carry-complete {R = λ x z → R x (proj₁ z)} {R′ = Satisfies ω τ} (cbip ip) (Opens commit) (cbip-complete ip))
+          (compose-complete {R₂ = Linked (LinearHolds ω τ {m′})} {R₃ = Accept′} (carry linearize) _
+            (carry-complete {R = Satisfies ω τ} {R′ = LinearHolds ω τ {m′}} linearize (Opens commit) linearize-complete)
+            (compose-complete {R₂ = Linked Relᵖ} {R₃ = Accept′} (carry (claim-pairs {m′})) prove-cp
+              (weaken {R₂ = Linked Split} {R₂′ = Linked Relᵖ} (carry (claim-pairs {m′})) (λ h → (rel₁ (proj₁ (proj₁ h)) , rel₂ (proj₂ (proj₁ h))) , proj₂ h)
+                (carry-complete {R = LinearHolds ω τ {m′}} {R′ = Split} (claim-pairs {m′}) (Opens commit) claim-pairs-complete))
+              prove-cp-complete)))
