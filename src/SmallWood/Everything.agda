@@ -30,6 +30,7 @@ import SmallWood.Examples.Transcript
 import SmallWood.Interaction
 import SmallWood.Semantics
 import SmallWood.Probability
+import SmallWood.Statistical
 import SmallWood.Examples.Probability
 import SmallWood.Commitment
 import SmallWood.SVCS
