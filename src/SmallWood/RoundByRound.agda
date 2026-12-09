@@ -114,12 +114,45 @@ module _ {S : Set} (doomed : S → Bool) (ε : ℚ) where
 -- probability at most B (`doomed-budget`), which is tighter than r·max ε
 -- when the rounds have different errors.
 
-module _ {S : Set} (doomed : S → Bool) where
+Within : ∀ s → Label ℚ s → ℚ → Set
+Within done e B = 0ℚ ≤ B
+Within (send M k) (_ , e) B = (0ℚ ≤ B) × (∀ m → Within (k m) (e m) B)
+Within (challenge C k) (ε , e) B = (0ℚ ≤ B) × (∀ c → Within (k c) (e c) (B ℚ.- ε))
 
-  Within : ∀ s → Label ℚ s → ℚ → Set
-  Within done e B = 0ℚ ≤ B
-  Within (send M k) (_ , e) B = (0ℚ ≤ B) × (∀ m → Within (k m) (e m) B)
-  Within (challenge C k) (ε , e) B = (0ℚ ≤ B) × (∀ c → Within (k c) (e c) (B ℚ.- ε))
+Within-nonneg : ∀ s e B → Within s e B → 0ℚ ≤ B
+Within-nonneg done e B w = w
+Within-nonneg (send M k) (_ , e) B w = proj₁ w
+Within-nonneg (challenge C k) (ε , e) B w = proj₁ w
+
+Within-weaken : ∀ s e {B B′} → B ≤ B′ → Within s e B → Within s e B′
+Within-weaken done e le w = QP.≤-trans w le
+Within-weaken (send M k) (_ , e) le (b , w) = QP.≤-trans b le , λ m → Within-weaken (k m) (e m) le (w m)
+Within-weaken (challenge C k) (ε , e) {B} {B′} le (b , w) =
+  QP.≤-trans b le , λ c → Within-weaken (k c) (e c) (QP.+-monoˡ-≤ (ℚ.- ε) le) (w c)
+
+-- The same error at every node.
+constL : ∀ {A : Set} s → A → Label A s
+constL done a = a
+constL (send M k) a = a , λ m → constL (k m) a
+constL (challenge C k) a = a , λ c → constL (k c) a
+
+-- r rounds of error ε fit the budget r·ε.
+Within-const : ∀ s r ε → 0ℚ ≤ ε → Rounds s r → Within s (constL s ε) (ofℕ r ℚ.* ε)
+Within-const done r ε 0≤ε _ = rε r
+  where
+  rε : ∀ r → 0ℚ ≤ ofℕ r ℚ.* ε
+  rε r = QP.nonNegative⁻¹ _ {{QP.nonNeg*nonNeg⇒nonNeg (ofℕ r) {{ℚ.nonNegative (ofℕ-nonneg r)}} ε {{ℚ.nonNegative 0≤ε}}}}
+Within-const (send M k) r ε 0≤ε rs =
+  QP.nonNegative⁻¹ _ {{QP.nonNeg*nonNeg⇒nonNeg (ofℕ r) {{ℚ.nonNegative (ofℕ-nonneg r)}} ε {{ℚ.nonNegative 0≤ε}}}} ,
+  λ m → Within-const (k m) r ε 0≤ε (rs m)
+Within-const (challenge C k) (suc r) ε 0≤ε rs =
+  QP.nonNegative⁻¹ _ {{QP.nonNeg*nonNeg⇒nonNeg (ofℕ (suc r)) {{ℚ.nonNegative (ofℕ-nonneg (suc r))}} ε {{ℚ.nonNegative 0≤ε}}}} ,
+  λ c → P.subst (Within (k c) (constL (k c) ε)) (re (ofℕ r) ε) (Within-const (k c) r ε 0≤ε (rs c))
+  where
+  re : ∀ x e → x ℚ.* e ≡ (1ℚ ℚ.+ x) ℚ.* e ℚ.- e
+  re = solve-∀
+
+module _ {S : Set} (doomed : S → Bool) where
 
   PreservesBy : ∀ s → Label S s → Label ℚ s → Law s → Set
   PreservesBy done σ e l = ⊤
@@ -133,10 +166,6 @@ module _ {S : Set} (doomed : S → Bool) where
     ind-bounded′ : ∀ b → (0ℚ ≤ indicator b) × (indicator b ≤ 1ℚ)
     ind-bounded′ true = QP.nonNegative⁻¹ 1ℚ , QP.≤-refl
     ind-bounded′ false = QP.≤-refl , QP.nonNegative⁻¹ 1ℚ
-    Within-nonneg : ∀ s e B → Within s e B → 0ℚ ≤ B
-    Within-nonneg done e B w = w
-    Within-nonneg (send M k) (_ , e) B w = proj₁ w
-    Within-nonneg (challenge C k) (ε , e) B w = proj₁ w
 
   doomed-budget : ∀ s σ e B l → Within s e B → PreservesBy s σ e l → doomed (here s σ) ≡ true →
     ∀ {A} (p : Strategy s A) → escape doomed 0ℚ s p σ l ≤ B
@@ -163,3 +192,12 @@ module _ {S : Set} (doomed : S → Bool) where
                                 (QP.≤-reflexive (P.sym (QP.+-identityˡ _)))
     split i false h = QP.≤-trans (proj₂ (expect-bounded (k (pick i)) (p (pick i)) (l (pick i)) (λ t _ → ind-bounded′ (not (doomed (final (k (pick i)) (σ (pick i)) t))))))
       (QP.≤-trans (QP.≤-reflexive (P.sym (QP.+-identityʳ 1ℚ))) (QP.+-monoʳ-≤ 1ℚ (Within-nonneg (k (pick i)) (e (pick i)) (B ℚ.- ε) (w (pick i)))))
+
+module _ {S : Set} (doomed : S → Bool) where
+
+  -- A uniform error is a constant label.
+  preserves-const : ∀ {ε} s σ l → Preserves doomed ε s σ l → PreservesBy doomed s σ (constL s ε) l
+  preserves-const done σ l _ = tt
+  preserves-const (send M k) (a , σ) l (keep , ps) = keep , λ m → preserves-const (k m) (σ m) (l m) (ps m)
+  preserves-const (challenge C k) (a , σ) ((n , d , pick) , l) (esc , ps) = esc , λ c → preserves-const (k c) (σ c) (l c) (ps c)
+
