@@ -56,6 +56,16 @@ import Algebra.Properties.Semiring.Sum as SSum
 import Data.Fin.Base
 import SmallWood.Elimination
 import SmallWood.StarHiding
+import Probability.AffineUniform
+import Probability.FixedWeight
+import Probability.Finite
+import Algebra.Bundles
+open import Data.Bool.Base using (if_then_else_)
+import Data.List.Base
+import Data.List.Properties as ListP
+import Data.List.Relation.Unary.All as All
+import Data.List.Relation.Unary.Any as Any
+open import Relation.Nullary.Decidable using (does; yes; no)
 
 private
   module F = CommutativeRing F
@@ -73,7 +83,7 @@ private
   open H.Basis basis
   open H.Independent independent
   open H.Coordinates basis independent
-  open import Relation.Binary.Reasoning.Setoid K.setoid
+
 
 ------------------------------------------------------------------------
 -- Linearity of coordinates.
@@ -199,3 +209,132 @@ module Cover (a b : ℕ) where
     found = find (E.rows d) listed hits
     miss : ¬ Σ (Fin a) (λ i → ¬ φ (proj₁ found) (t i) F.≈ F.0#)
     miss (i , nz′) = nz′ (F.trans (E.dot-cong (λ j → F.sym (proj₁ (proj₂ found) j)) (λ _ → F.refl)) (kills i))
+
+------------------------------------------------------------------------
+-- Kernel sizes: #{θ : φ_g θ = 0} = q^d for every listed g.
+
+private
+  q = FF.size
+  zeros : (K.Carrier → F.Carrier) → ℕ
+  zeros ψ = FK.sum (λ θ → if does (ψ θ FF.≟ F.0#) then 1 else 0)
+
+  ind-cong : ∀ {x y} → x F.≈ y → (if does (x FF.≟ F.0#) then 1 else 0) ≡ (if does (y FF.≟ F.0#) then 1 else 0)
+  ind-cong {x} {y} e = P.cong (λ v → if v then 1 else 0)
+    (Probability.Finite.same-does (λ z → F.trans (F.sym e) z) (λ z → F.trans e z) (x FF.≟ F.0#) (y FF.≟ F.0#))
+
+  size-pos : 1 ≤ q
+  size-pos with FF.elements | FF.listed F.0#
+  ... | _ ∷ _ | _ = N.s≤s N.z≤n
+
+module Kernel (g : E.Vector d) (listed : E.Listed g) where
+  private
+    M = H.Masks.group (suc d)
+    module M = Algebra.Bundles.Group M
+    f : (Fin (suc d) → F.Carrier) → F.Carrier
+    f c = E.dot g (λ i → c (suc i))
+    f-cong : ∀ {x y} → x M.≈ y → f x F.≈ f y
+    f-cong e = E.dot-cong (λ _ → F.refl) (λ i → e (suc i))
+    hom : ∀ x y → f (x M.∙ y) F.≈ f x F.+ f y
+    hom x y = F.trans (ΣF.sum-cong-≋ (λ i → F.distribˡ (g i) (x (suc i)) (y (suc i))))
+      (ΣF.∑-distrib-+ (λ i → g i F.* x (suc i)) (λ i → g i F.* y (suc i)))
+    onto : ∀ b → Σ (Fin (suc d) → F.Carrier) (λ c → f c F.≈ b)
+    onto b = E.cons F.0# (proj₁ (E.preimage g listed b)) , proj₂ (E.preimage g listed b)
+    module A = Probability.AffineUniform M F.+-group (H.Masks.finite (suc d)) FF
+    module Af = A.Affine f f-cong hom onto
+
+    -- φ_g ∘ decode = f.
+    at-decode : ∀ c → φ g (decode c) F.≈ f c
+    at-decode c = E.dot-cong (λ _ → F.refl) (λ i → unique c (suc i))
+
+    fibre-zeros : Af.F.fibre F.0# ≡ zeros (φ g)
+    fibre-zeros = P.trans (Probability.FixedWeight.count-total _ (Finite.elements (H.Masks.finite (suc d))))
+      (P.trans (Probability.Finite.Finite.sum-cong (H.Masks.finite (suc d)) (λ c → P.sym (ind-cong (at-decode c))))
+        (sum-decode (λ θ → if does (φ g θ FF.≟ F.0#) then 1 else 0) (λ e → ind-cong (φ-cong g e))))
+
+  kernel-count : zeros (φ g) ≡ q ^ d
+  kernel-count = NP.*-cancelʳ-≡ (zeros (φ g)) (q ^ d) q {{nonzero}}
+    (P.trans (P.cong (N._* q) (P.sym fibre-zeros)) (P.trans Af.kernel-size (P.trans (H.Masks.size (suc d)) (NP.*-comm q (q ^ d)))))
+    where
+    nonzero : N.NonZero q
+    nonzero = N.>-nonZero size-pos
+
+------------------------------------------------------------------------
+-- Counting arithmetic.
+
+private
+  -- Bernoulli: (M + 1)^ℓ ≤ M^ℓ + ℓ·(M + 1)^(ℓ−1).
+  bernoulli : ∀ M ℓ → suc M ^ ℓ ≤ M ^ ℓ + ℓ * suc M ^ (ℓ ∸ 1)
+  bernoulli M N.zero = N.s≤s N.z≤n
+  bernoulli M (suc ℓ) = begin
+    suc M ^ suc ℓ                                         ≡⟨⟩
+    suc M ^ ℓ + M * suc M ^ ℓ                             ≤⟨ NP.+-monoʳ-≤ (suc M ^ ℓ) (NP.*-monoʳ-≤ M (bernoulli M ℓ)) ⟩
+    suc M ^ ℓ + M * (M ^ ℓ + ℓ * suc M ^ (ℓ ∸ 1))         ≡⟨ arrange (suc M ^ ℓ) M (M ^ ℓ) ℓ (suc M ^ (ℓ ∸ 1)) ⟩
+    M * M ^ ℓ + (suc M ^ ℓ + ℓ * (M * suc M ^ (ℓ ∸ 1)))   ≤⟨ NP.+-monoʳ-≤ (M * M ^ ℓ) (NP.+-monoʳ-≤ (suc M ^ ℓ) (step ℓ)) ⟩
+    M ^ suc ℓ + suc ℓ * suc M ^ ℓ ∎
+    where
+    open NP.≤-Reasoning
+    open import Data.Nat.Solver using (module +-*-Solver)
+    open +-*-Solver
+    arrange : ∀ x m y l z → x + m * (y + l * z) ≡ m * y + (x + l * (m * z))
+    arrange = solve 5 (λ x m y l z → x :+ m :* (y :+ l :* z) := m :* y :+ (x :+ l :* (m :* z))) P.refl
+    step : ∀ l → l * (M * suc M ^ (l ∸ 1)) ≤ l * suc M ^ l
+    step N.zero = N.z≤n
+    step (suc l) = NP.*-monoʳ-≤ (suc l) (NP.*-monoˡ-≤ (suc M ^ l) (NP.n≤1+n M))
+
+  sum-constant : ∀ {A : Set} (h : A → ℕ) c (xs : List A) → All (λ x → h x ≡ c) xs →
+    Data.List.Base.sum (map h xs) ≡ length xs * c
+  sum-constant h c [] [] = P.refl
+  sum-constant h c (x ∷ xs) (e ∷ es) = P.cong₂ _+_ e (sum-constant h c xs es)
+
+------------------------------------------------------------------------
+-- The bound.
+
+module Bound (a b : ℕ) where
+  open Cover a b public
+  module C = S.Count Φ
+  module Hides = C.Hides basis cover
+
+  private
+    ℓ = S.ℓ
+    Nn = S.N
+    n₀ = FK.sum S.nonzero
+
+    -- c_φ = q^d − 1.
+    arm-size : ∀ g → E.Listed g → FK.sum (C.arm (φ g)) ≡ q ^ d ∸ 1
+    arm-size g l = P.trans (P.sym (NP.m+n∸n≡m _ 1))
+      (P.cong (_∸ 1) (P.trans (SH.Ratios.arm-count (φ g) (φ-cong g) (φ-minus-one g)) (Kernel.kernel-count g l)))
+
+    arms : Data.List.Base.sum (map (λ ψ → FK.sum (C.arm ψ) ^ a * Nn ^ b) Φ) ≡ length (E.rows d) * ((q ^ d ∸ 1) ^ a * Nn ^ b)
+    arms = P.trans (P.cong Data.List.Base.sum (P.sym (ListP.map-∘ (E.rows d))))
+      (sum-constant _ _ (E.rows d) (All.tabulate (λ {g} m →
+        P.cong (λ v → v ^ a * Nn ^ b) (arm-size g (Any.map (λ { P.refl _ → F.refl }) m)))))
+
+    -- N = n₀ + 1.
+    nonzero-count : Nn ≡ suc n₀
+    nonzero-count = P.sym (P.trans (NP.+-comm 1 n₀) (P.trans
+      (P.cong (n₀ +_) (P.sym (P.trans (P.sym (Probability.FixedWeight.count-total (λ y → does (y FK.≟ K.0#)) FK.elements))
+        (P.trans (Probability.FixedWeight.count-cong (λ y → FK.does-sym y K.0#) FK.elements) (FK.once K.0#)))))
+      (P.trans (P.sym (Probability.FixedWeight.total-+ S.nonzero _ FK.elements)) (P.trans (FK.sum-cong split) FK.sum-one))))
+      where
+      split : ∀ x → S.nonzero x + (if does (x FK.≟ K.0#) then 1 else 0) ≡ 1
+      split x with x FK.≟ K.0#
+      ... | yes _ = P.refl
+      ... | no _ = P.refl
+
+  -- #bad ≤ ℓ·N^(ℓ−1) + |Φ|·(q^d − 1)^a·N^b. Divided by N^ℓ:
+  -- Pr[bad] ≤ ℓ/N + |Φ|·((q^d − 1)/N)^a.
+  bad-bound : Finite.sum (Probability.Finite.vectors FK ℓ) C.bad ≤
+              ℓ * Nn ^ (ℓ ∸ 1) + length (E.rows d) * ((q ^ d ∸ 1) ^ a * Nn ^ b)
+  bad-bound = NP.+-cancelˡ-≤ (n₀ ^ ℓ) _ _ (begin
+    n₀ ^ ℓ + B                                ≡⟨ NP.+-comm (n₀ ^ ℓ) B ⟩
+    B + n₀ ^ ℓ                                ≤⟨ C.bad-count ⟩
+    Nn ^ ℓ + X                                ≡⟨ P.cong₂ _+_ (P.cong (_^ ℓ) nonzero-count) arms ⟩
+    suc n₀ ^ ℓ + Y                            ≤⟨ NP.+-monoˡ-≤ Y (bernoulli n₀ ℓ) ⟩
+    n₀ ^ ℓ + ℓ * suc n₀ ^ (ℓ ∸ 1) + Y         ≡⟨ NP.+-assoc (n₀ ^ ℓ) _ Y ⟩
+    n₀ ^ ℓ + (ℓ * suc n₀ ^ (ℓ ∸ 1) + Y)       ≡⟨ P.cong (λ v → n₀ ^ ℓ + (ℓ * v ^ (ℓ ∸ 1) + Y)) (P.sym nonzero-count) ⟩
+    n₀ ^ ℓ + (ℓ * Nn ^ (ℓ ∸ 1) + Y) ∎)
+    where
+    open NP.≤-Reasoning
+    B = Finite.sum (Probability.Finite.vectors FK ℓ) C.bad
+    X = Data.List.Base.sum (map (λ ψ → FK.sum (C.arm ψ) ^ a * Nn ^ b) Φ)
+    Y = length (E.rows d) * ((q ^ d ∸ 1) ^ a * Nn ^ b)
