@@ -33,6 +33,7 @@ import SmallWood.Probability
 import SmallWood.Statistical
 import SmallWood.RoundByRound
 import SmallWood.KnowledgeSoundness
+import SmallWood.CBIPSoundness
 import SmallWood.Examples.Probability
 import SmallWood.Commitment
 import SmallWood.SVCS

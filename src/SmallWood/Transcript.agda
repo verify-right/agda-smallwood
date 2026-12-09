@@ -13,9 +13,8 @@
 --   * `checks-iff`: a verifier predicate that respects message equality
 --     holds on π exactly when it holds on unmask(mask(π)), i.e. checks on
 --     masked transcripts with masks removed are the original checks.
--- Transport of round-by-round soundness along this bijection (Lemma 3)
--- also needs the challenge distributions and state function; it is not
--- formalized here.
+-- Lemma 3 itself is proved on interaction trees in
+-- `SmallWood.CBIPSoundness`.
 open import Algebra.Bundles using (Group)
 module SmallWood.Transcript {g ℓ} (G : Group g ℓ) (C : Set g) where
 
