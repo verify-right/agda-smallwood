@@ -41,7 +41,9 @@ open import Relation.Nullary.Decidable using (Dec; yes; no)
 open import Relation.Binary.PropositionalEquality as P using (_≡_)
 open import Polynomial.Newton F using (Units; interpolate; at-nodes; recover)
 open import Polynomial.Vector (CommutativeRing.semiring F) using (eval; _≈ᵖ_; eval-cong; eval-append; _^_)
-open import Polynomial.LinearCombination (CommutativeRing.commutativeSemiring F) using (combine; eval-combine)
+open import Polynomial.LinearCombination (CommutativeRing.commutativeSemiring F) using (combine; eval-combine) renaming (module Finite to LC)
+open LC using (lincomb; eval-lincomb)
+import Algebra.Properties.CommutativeMonoid.Sum
 import Algebra.Properties.Ring
 import Algebra.Properties.Group
 
@@ -50,6 +52,7 @@ open import Relation.Binary.Reasoning.Setoid setoid
 private
   module R = Algebra.Properties.Ring ring
   module G = Algebra.Properties.Group +-group
+module Combination = Algebra.Properties.CommutativeMonoid.Sum +-commutativeMonoid renaming (sum to Σ)
 
 ------------------------------------------------------------------------
 -- Coefficient vectors.
@@ -106,6 +109,27 @@ module Top {d} (T : Vec Carrier (suc (suc d))) (units : Units T) where
   -- If some R of degree ≤ d fits m + γ·p on T, then top m + γ·top p = 0.
   fits-top : ∀ m p γ (R : Vec Carrier (suc d)) → (∀ i → m i + γ * p i ≈ eval R (lookup T i)) → top m + γ * top p ≈ 0#
   fits-top m p γ R fits = trans (sym (top-combine m p γ)) (top-low _ R fits)
+
+  -- top(m + Σ_c γ_c·p_c) = top m + Σ_c γ_c·top p_c.
+  top-lincomb : ∀ {n} m (p : Fin n → Fin (suc (suc d)) → Carrier) (γ : Fin n → Carrier) →
+    top (λ i → m i + Combination.Σ (λ c → γ c * p c i)) ≈ top m + Combination.Σ (λ c → γ c * top (p c))
+  top-lincomb {n} m p γ = trans (recover T units (λ i → m i + Combination.Σ (λ c → γ c * p c i)) V values (fromℕ _))
+    (trans (reflexive (P.trans (VecP.lookup-zipWith _ (fromℕ _) (I m) (lincomb γ (λ c → I (p c))))
+      (P.cong (λ v → top m + 1# * v) (VecP.lookup∘tabulate (λ l → Combination.Σ (λ c → γ c * lookup (I (p c)) l)) (fromℕ (suc d))))))
+      (+-cong refl (*-identityˡ _)))
+    where
+    V = combine 1# (I m) (lincomb γ (λ c → I (p c)))
+    values : ∀ i → m i + Combination.Σ (λ c → γ c * p c i) ≈ eval V (lookup T i)
+    values i = sym (trans (eval-combine 1# (I m) _ (lookup T i))
+      (+-cong (at-nodes T units m i) (trans (*-identityˡ _) (trans (eval-lincomb γ (λ c → I (p c)) (lookup T i))
+        (Combination.sum-cong-≋ (λ c → *-cong refl (at-nodes T units (p c) i)))))))
+
+  -- If R of degree ≤ d fits m + Σ_c γ_c·p_c on T, then
+  -- top m + Σ_c γ_c·top p_c = 0.
+  fits-top-lincomb : ∀ {n} m (p : Fin n → Fin (suc (suc d)) → Carrier) γ (R : Vec Carrier (suc d)) →
+    (∀ i → m i + Combination.Σ (λ c → γ c * p c i) ≈ eval R (lookup T i)) →
+    top m + Combination.Σ (λ c → γ c * top (p c)) ≈ 0#
+  fits-top-lincomb m p γ R fits = trans (sym (top-lincomb m p γ)) (top-low _ R fits)
 
   -- At most one challenge passes when top p ≠ 0.
   at-most-one-challenge : ∀ m p → ¬ top p ≈ 0# → ∀ γ γ′ (R R′ : Vec Carrier (suc d)) →
