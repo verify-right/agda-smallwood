@@ -41,6 +41,8 @@ open import Data.Sum.Base using (inj₁; inj₂; [_,_]′)
 open import Relation.Binary.PropositionalEquality as P using (_≡_)
 open import Polynomial.Newton F using (interpolate; at-nodes; recover)
 open import Polynomial.Vector (CommutativeRing.semiring F) using (eval; eval-cong; _≈ᵖ_)
+open import Polynomial.LinearCombination (CommutativeRing.commutativeSemiring F) using () renaming (module Finite to Combination)
+open Combination using (lincomb; eval-lincomb)
 import Algebra.Properties.CommutativeMonoid.Sum as CMSum
 import Algebra.Properties.Semiring.Sum as SSum
 import SmallWood.MaskSpace
@@ -82,44 +84,6 @@ simulate U j t = eval (interpolate (Ω ++ E) unitsE (table (claims j) (λ e → 
 -- Algebra.
 
 private
-  -- Σᵢ cᵢ·pᵢ as a coefficient vector.
-  lincomb : ∀ {k} → (Fin n → Carrier) → (Fin n → Vec Carrier k) → Vec Carrier k
-  lincomb c p = tabulate (λ l → sum (λ i → c i * lookup (p i) l))
-
-  tails : ∀ {k} → (Fin n → Vec Carrier (suc k)) → Fin n → Vec Carrier k
-  tails p i = Data.Vec.Base.tail (p i)
-
-  eval-lincomb : ∀ {k} c (p : Fin n → Vec Carrier k) x → eval (lincomb c p) x ≈ sum (λ i → c i * eval (p i) x)
-  eval-lincomb {zero} c p x = sym (trans (Σ+.sum-cong-≋ (λ i → *-cong refl (empty (p i)))) (trans (sym (Σ*.*-distribʳ-sum 0# c)) (zeroʳ _)))
-    where
-    empty : (v : Vec Carrier 0) → eval v x ≈ 0#
-    empty [] = refl
-  eval-lincomb {suc k} c p x = begin
-    sum (λ i → c i * lookup (p i) Fin.zero) + x * eval (tabulate (λ l → sum (λ i → c i * lookup (p i) (Fin.suc l)))) x
-      ≈⟨ +-cong refl (*-cong refl (eval-cong (tabulate (λ l → sum (λ i → c i * lookup (p i) (Fin.suc l)))) (lincomb c (tails p)) shift x)) ⟩
-    sum (λ i → c i * lookup (p i) Fin.zero) + x * eval (lincomb c (tails p)) x
-      ≈⟨ +-cong refl (*-cong refl (eval-lincomb c (tails p) x)) ⟩
-    sum (λ i → c i * h₀ i) + x * sum (λ i → c i * eval (tails p i) x)
-      ≈⟨ +-cong refl (Σ*.*-distribˡ-sum x (λ i → c i * eval (tails p i) x)) ⟩
-    sum (λ i → c i * h₀ i) + sum (λ i → x * (c i * eval (tails p i) x))
-      ≈⟨ sym (Σ+.∑-distrib-+ (λ i → c i * h₀ i) (λ i → x * (c i * eval (tails p i) x))) ⟩
-    sum (λ i → c i * h₀ i + x * (c i * eval (tails p i) x))
-      ≈⟨ Σ+.sum-cong-≋ (λ i → trans (+-cong refl (Mul.x∙yz≈y∙xz x (c i) _)) (sym (distribˡ (c i) _ _))) ⟩
-    sum (λ i → c i * (h₀ i + x * eval (tails p i) x))
-      ≈⟨ Σ+.sum-cong-≋ (λ i → *-cong refl (sym (head-tail (p i) x))) ⟩
-    sum (λ i → c i * eval (p i) x) ∎
-    where
-    import Algebra.Properties.CommutativeSemigroup
-    module Mul = Algebra.Properties.CommutativeSemigroup *-commutativeSemigroup
-    h₀ = λ i → lookup (p i) Fin.zero
-    head-tail : (v : Vec Carrier (suc k)) (y : Carrier) → eval v y ≈ lookup v Fin.zero + y * eval (Data.Vec.Base.tail v) y
-    head-tail (a ∷ v) y = refl
-    lookup-tail : (v : Vec Carrier (suc k)) (l : Fin k) → lookup v (Fin.suc l) ≡ lookup (Data.Vec.Base.tail v) l
-    lookup-tail (a ∷ v) l = P.refl
-    shift : ∀ l → lookup (tabulate (λ l → sum (λ i → c i * lookup (p i) (Fin.suc l)))) l ≈ lookup (lincomb c (tails p)) l
-    shift l = reflexive (P.trans (VecP.lookup∘tabulate _ l)
-      (P.trans (Σ+.sum-cong-≗ (λ i → P.cong (c i *_) (lookup-tail (p i) l))) (P.sym (VecP.lookup∘tabulate _ l))))
-
   -- Interpolation respects pointwise equal tables (by uniqueness).
   interpolate-cong : ∀ {k} (rs : Vec Carrier k) units {y y′} → (∀ l → y l ≈ y′ l) →
     ∀ x → eval (interpolate rs units y) x ≈ eval (interpolate rs units y′) x
