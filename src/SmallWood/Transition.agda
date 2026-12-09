@@ -23,7 +23,7 @@ open import Relation.Binary.PropositionalEquality as P using (_≡_)
 open import Probability.Rational using (uniform; weights; Pr; ofℕ; ofℕ-nonneg; ofℕ-suc-positive; uniform-Pr)
 import Probability.Rational as R
 import Probability.FixedWeight as FW
-open import SmallWood.Probability using (Sampler)
+open import SmallWood.Probability using (Sampler; ofℕ-*)
 
 listSampler : ∀ {C : Set} → C → List C → Sampler C
 listSampler c cs = suc (length cs) , uniform (length cs) , List.lookup (c ∷ cs)
@@ -31,6 +31,27 @@ listSampler c cs = suc (length cs) , uniform (length cs) , List.lookup (c ∷ cs
 -- 1 / (n + 1).
 inv : ℕ → ℚ
 inv n = ℚ.1/_ (ofℕ (suc n)) {{QP.pos⇒nonZero (ofℕ (suc n)) {{ofℕ-suc-positive n}}}}
+
+-- a/(q·a) = 1/q: if |cs| + 1 = q·a, then a/(|cs| + 1) = 1/q.
+inv-scale : ∀ L q a → suc L ≡ suc q N.* a → inv L ℚ.* ofℕ a ≡ inv q
+inv-scale L q a eq = begin
+  inv L ℚ.* A                               ≡⟨ P.sym (QP.*-identityʳ _) ⟩
+  (inv L ℚ.* A) ℚ.* 1ℚ                      ≡⟨ P.cong ((inv L ℚ.* A) ℚ.*_) (P.sym (QP.*-inverseʳ Y {{nz q}})) ⟩
+  (inv L ℚ.* A) ℚ.* (Y ℚ.* inv q)           ≡⟨ P.sym (QP.*-assoc (inv L ℚ.* A) Y (inv q)) ⟩
+  ((inv L ℚ.* A) ℚ.* Y) ℚ.* inv q           ≡⟨ P.cong (ℚ._* inv q) (QP.*-assoc (inv L) A Y) ⟩
+  (inv L ℚ.* (A ℚ.* Y)) ℚ.* inv q           ≡⟨ P.cong (λ z → (inv L ℚ.* z) ℚ.* inv q) AY ⟩
+  (inv L ℚ.* X) ℚ.* inv q                   ≡⟨ P.cong (ℚ._* inv q) (QP.*-inverseˡ X {{nz L}}) ⟩
+  1ℚ ℚ.* inv q                              ≡⟨ QP.*-identityˡ (inv q) ⟩
+  inv q ∎
+  where
+  open P.≡-Reasoning
+  A = ofℕ a
+  X = ofℕ (suc L)
+  Y = ofℕ (suc q)
+  nz : ∀ n → ℚ.NonZero (ofℕ (suc n))
+  nz n = QP.pos⇒nonZero (ofℕ (suc n)) {{ofℕ-suc-positive n}}
+  AY : A ℚ.* Y ≡ X
+  AY = P.trans (QP.*-comm A Y) (P.trans (P.sym (ofℕ-* (suc q) a)) (P.cong ofℕ (P.sym eq)))
 
 keep : ∀ {A : Set} → (A → Bool) → List A → List A
 keep p [] = []
