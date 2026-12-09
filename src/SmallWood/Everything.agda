@@ -12,6 +12,7 @@ import SmallWood.MaskSpace
 import SmallWood.PaddedInterpolation
 import SmallWood.MaskingSimulation
 import SmallWood.MultipointCheck
+import SmallWood.DegreeTest
 import SmallWood.Examples.Hiding
 import SmallWood.Examples.ConditionalView
 import SmallWood.Examples.ProofRepairs
