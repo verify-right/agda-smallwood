@@ -29,6 +29,8 @@ import SmallWood.Transcript
 import SmallWood.Examples.Transcript
 import SmallWood.Interaction
 import SmallWood.Semantics
+import SmallWood.Probability
+import SmallWood.Examples.Probability
 import SmallWood.Commitment
 import SmallWood.SVCS
 import SmallWood.CBIP
