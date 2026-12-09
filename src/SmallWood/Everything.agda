@@ -7,6 +7,7 @@ import SmallWood.Examples.Counterexample
 import SmallWood.Hiding
 import SmallWood.StarHiding
 import SmallWood.Examples.Hiding
+import SmallWood.Examples.ConditionalView
 import SmallWood.Batching
 import SmallWood.Examples.Batching
 import SmallWood.Transcript
