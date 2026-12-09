@@ -41,3 +41,13 @@ inner-chunks (suc k) s a x = begin
 
 dot-subst : ∀ {p q} (e : p ≡ q) (a x : Vec Carrier p) → dot (P.subst (Vec Carrier) e a) (P.subst (Vec Carrier) e x) ≡ dot a x
 dot-subst P.refl a x = P.refl
+
+-- The rows of a matrix, concatenated; `chunks` inverts it.
+flatten : ∀ {k s} → Matrix k s → Vec Carrier (k N.* s)
+flatten [] = []
+flatten (r ∷ M) = r ++ flatten M
+
+chunks-flatten : ∀ k s (M : Matrix k s) → chunks k s (flatten M) ≡ M
+chunks-flatten N.zero s [] = P.refl
+chunks-flatten (suc k) s (r ∷ M) = P.cong₂ _∷_ (VecP.++-injectiveˡ _ r split) (P.trans (P.cong (chunks k s) (VecP.++-injectiveʳ _ r split)) (chunks-flatten k s M))
+  where split = VecP.take++drop≡id s (r ++ flatten M)

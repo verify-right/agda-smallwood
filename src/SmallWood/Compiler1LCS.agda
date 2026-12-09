@@ -89,6 +89,18 @@ module _ (τ : ℕ) (fits : ω N.+ τ ≡ n N.* s) where
       I = inner (form-matrix f) (layout z)
       c = Form.const f
 
+  -- The converse: the LCS statement at layout(z) gives the constraints at z.
+  holds⁻ : ∀ {m′} {i : Instance ω τ m′} {z} → Rel (statement i) (layout z) → LinearHolds ω τ i z
+  holds⁻ {z = z} h = All.map (λ {fv} e → one (proj₁ fv) (proj₂ fv) e) (AllP.map⁻ h)
+    where
+    one : ∀ f v → inner (form-matrix f) (layout z) ≈ v - Form.const f → apply ω τ f z ≈ v
+    one f v e = begin
+      apply ω τ f z                         ≈⟨ sym (form-inner f z) ⟩
+      inner (form-matrix f) (layout z) + c  ≈⟨ +-cong e refl ⟩
+      (v - c) + c                           ≈⟨ trans (+-assoc v (- c) c) (trans (+-cong refl (-‿inverseˡ c)) (+-identityʳ v)) ⟩
+      v ∎
+      where c = Form.const f
+
 ------------------------------------------------------------------------
 -- Compiler 1 with SmallWood-LCS.
 
