@@ -124,25 +124,36 @@ record Independent {η} (basis : Basis η) : Set (ℓf Level.⊔ ℓk) where
     coord-cong : ∀ {y y′} → y K.≈ y′ → ∀ i → coord y i F.≈ coord y′ i
     unique : ∀ (a : Fin η → F.Carrier) i → coord (ΣK.sum (λ i′ → ι (a i′) K.* e i′)) i F.≈ a i
 
+-- Coordinates as a bijection F^η → K: decode(a) = Σᵢ ι(aᵢ)·eᵢ.
+module Coordinates {η} (basis : Basis η) (independent : Independent basis) where
+  open Basis basis
+  open Independent independent
+
+  decode : (Fin η → F.Carrier) → K.Carrier
+  decode a = ΣK.sum (λ i → ι (a i) K.* e i)
+
+  decode-cong : ∀ {a a′} → (∀ i → a i F.≈ a′ i) → decode a K.≈ decode a′
+  decode-cong h = ΣK.sum-cong-≋ (λ i → K.*-cong (ι-cong (h i)) K.refl)
+
+  decode-injective : ∀ {a a′} → decode a K.≈ decode a′ → ∀ i → a i F.≈ a′ i
+  decode-injective {a} {a′} h i = F.trans (F.sym (unique a i)) (F.trans (coord-cong h i) (unique a′ i))
+
+  private
+    module D = Map (Masks.finite η) FK decode
+    module DI = D.Injective decode-cong decode-injective
+
+    every : ∀ y → D.fibre y ≡ 1
+    every y = DI.fibre-at (coord y) y (K.sym (expand y))
+
+  -- Sums over K are sums over coordinate vectors.
+  sum-decode : ∀ g → FK.Respects g → Finite.sum (Masks.finite η) (λ a → g (decode a)) ≡ FK.sum g
+  sum-decode g resp = P.trans (D.uniform 1 every g resp) (NP.*-identityˡ _)
+
 -- |K| = |F|^η.
 field-size : ∀ {η} (basis : Basis η) → Independent basis → FK.size ≡ FF.size ^ η
 field-size {η} basis independent = P.sym (P.trans (P.sym (Masks.size η))
   (P.trans (P.sym (Finite.sum-one (Masks.finite η)))
-    (P.trans (D.uniform 1 every (λ _ → 1) (λ _ → P.refl))
-      (P.trans (NP.*-identityˡ _) FK.sum-one))))
-  where
-  open Basis basis
-  open Independent independent
-  decode : (Fin η → F.Carrier) → K.Carrier
-  decode a = ΣK.sum (λ i → ι (a i) K.* e i)
-  decode-cong : ∀ {a a′} → (∀ i → a i F.≈ a′ i) → decode a K.≈ decode a′
-  decode-cong h = ΣK.sum-cong-≋ (λ i → K.*-cong (ι-cong (h i)) K.refl)
-  decode-injective : ∀ {a a′} → decode a K.≈ decode a′ → ∀ i → a i F.≈ a′ i
-  decode-injective {a} {a′} h i = F.trans (F.sym (unique a i)) (F.trans (coord-cong h i) (unique a′ i))
-  module D = Map (Masks.finite η) FK decode
-  module DI = D.Injective decode-cong decode-injective
-  every : ∀ y → D.fibre y ≡ 1
-  every y = DI.fibre-at (coord y) y (K.sym (expand y))
+    (P.trans (Coordinates.sum-decode basis independent (λ _ → 1) (λ _ → P.refl)) FK.sum-one)))
 
 ------------------------------------------------------------------------
 -- The masking map L(m) = Σⱼ ι(mⱼ)·cⱼ for columns c ∈ K^k.
