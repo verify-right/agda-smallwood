@@ -15,6 +15,7 @@ import SmallWood.MaskingSimulation
 import SmallWood.LVCS
 import SmallWood.MultipointCheck
 import SmallWood.DegreeTest
+import SmallWood.DegreeRows
 import SmallWood.Examples.Hiding
 import SmallWood.Examples.ConditionalView
 import SmallWood.Examples.ProofRepairs
