@@ -127,18 +127,26 @@ module SumcheckCompiler (ρ n : ℕ) (c : Carrier) (cs : List Carrier) (all : c 
     nil : ∀ {p} {P : Form (size n) τ × Form (size n) τ × Form (size n) τ → Set p} (v : Vec _ 0) → VAll.All P v
     nil Data.Vec.Base.[] = VAll.[]
 
-    lin-sound : ∀ i z → ¬ Satisfies (size n) τ i z → ∀ {B} (P : Strategy (Stage.spec (C.linear-only {τ}) i) B) →
-      expect (Stage.spec (C.linear-only {τ}) i) P tt
-        (λ t _ → indicator (does (C1.linear? sumcheck (SC.samplers c cs all n) (Stage.verify (C.linear-only {τ}) i t) z))) ≤ 0ℚ
-    lin-sound i z ¬sat P with C1.linear? sumcheck (SC.samplers c cs all n) i z
-    ... | yes l = ⊥-elim (¬sat (l , nil (Instance.mult i)))
-    ... | no _ = QP.≤-refl
+  -- The identity linearization is sound with ε_lin = 0.
+  lin-sound : ∀ i z → ¬ Satisfies (size n) τ i z → ∀ {B} (P : Strategy (Stage.spec (C.linear-only {τ}) i) B) →
+    expect (Stage.spec (C.linear-only {τ}) i) P tt
+      (λ t _ → indicator (does (C1.linear? sumcheck (SC.samplers c cs all n) (Stage.verify (C.linear-only {τ}) i t) z))) ≤ 0ℚ
+  lin-sound i z ¬sat P with C1.linear? sumcheck (SC.samplers c cs all n) i z
+  ... | yes l = ⊥-elim (¬sat (l , nil (Instance.mult i)))
+  ... | no _ = QP.≤-refl
 
-    ip-sound : ∀ x w → ¬ Sum x w → ∀ {B} (P : Strategy (rounds (shape n)) B) →
-      expect (rounds (shape n)) P (CS.publicCoin (shape n) (SC.samplers c cs all n)) (λ t _ → indicator (does (SS.holds? x w t)))
-        ≤ ofℕ n ℚ.* SS.ε c cs all
-    ip-sound x w ¬s P = P.subst (λ l → expect (rounds (shape n)) P l (λ t _ → indicator (does (SS.holds? x w t))) ≤ ofℕ n ℚ.* SS.ε c cs all)
-      (SC.law-public c cs all n) (SS.sound c cs all x w ¬s P)
+  -- n/|K|.
+  ε-ip : ℚ
+  ε-ip = ofℕ n ℚ.* SS.ε c cs all
+
+  0≤ε-ip : 0ℚ ≤ ε-ip
+  0≤ε-ip = QP.nonNegative⁻¹ _ {{QP.nonNeg*nonNeg⇒nonNeg (ofℕ n) {{ℚ.nonNegative (ofℕ-nonneg n)}} (SS.ε c cs all) {{ℚ.nonNegative (SS.0≤ε c cs all)}}}}
+
+  -- Sum-check soundness under the public-coin law: ε_ip = n/|K|.
+  ip-sound : ∀ x w → ¬ Sum x w → ∀ {B} (P : Strategy (rounds (shape n)) B) →
+    expect (rounds (shape n)) P (CS.publicCoin (shape n) (SC.samplers c cs all n)) (λ t _ → indicator (does (SS.holds? x w t))) ≤ ε-ip
+  ip-sound x w ¬s P = P.subst (λ l → expect (rounds (shape n)) P l (λ t _ → indicator (does (SS.holds? x w t))) ≤ ε-ip)
+    (SC.law-public c cs all n) (SS.sound c cs all x w ¬s P)
 
   module _ {Rand : Set} {r} (cp : CommitProve (Witness (size n) τ) Rand (Instance (size n) τ 0) r)
     (rel : ∀ {i z} → LinearHolds (size n) τ {0} i z → CommitProve.Rel cp i z)
@@ -158,6 +166,4 @@ module SumcheckCompiler (ρ n : ℕ) (c : Carrier) (cs : List Carrier) (all : c 
         (λ v _ → indicator (Reduction.verify C₁ x v ∧ not (does (vsum (proj₁ (ext (proj₁ v))) ≟ x))))
         ≤ ofℕ n ℚ.* SS.ε c cs all ℚ.+ (0ℚ ℚ.+ ε-P)
     sumcheck-sound = C1.compiler1-sound sumcheck (SC.samplers c cs all n) (C.linear-only {τ}) (C.linear-only-complete {τ}) cp rel (λ _ → tt) plaw ext
-      (λ x w → vsum w ≟ x) SS.holds? (ofℕ n ℚ.* SS.ε c cs all) 0ℚ ε-P
-      (QP.nonNegative⁻¹ _ {{QP.nonNeg*nonNeg⇒nonNeg (ofℕ n) {{ℚ.nonNegative (ofℕ-nonneg n)}} (SS.ε c cs all) {{ℚ.nonNegative (SS.0≤ε c cs all)}}}})
-      QP.≤-refl 0≤ε-P ip-sound lin-sound prove-sound
+      (λ x w → vsum w ≟ x) SS.holds? ε-ip 0ℚ ε-P 0≤ε-ip QP.≤-refl 0≤ε-P ip-sound lin-sound prove-sound
