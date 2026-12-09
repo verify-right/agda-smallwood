@@ -29,4 +29,6 @@ import SmallWood.Transcript
 import SmallWood.Examples.Transcript
 import SmallWood.Interaction
 import SmallWood.Commitment
+import SmallWood.SVCS
+import SmallWood.CBIP
 import SmallWood.Examples.Interaction

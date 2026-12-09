@@ -24,6 +24,7 @@
 module SmallWood.Interaction where
 
 open import Level using (Level; suc)
+import Level
 open import Data.Unit.Base using (⊤; tt)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Relation.Binary.PropositionalEquality as P using (_≡_)
@@ -109,7 +110,7 @@ record Reduction (X₁ W₁ X₂ W₂ : Set) : Set₁ where
     prover : (x : X₁) → W₁ → Strategy (spec x) W₂
     verify : (x : X₁) → Transcript (spec x) → X₂
 
-Complete : ∀ {X₁ W₁ X₂ W₂} → (X₁ → W₁ → Set) → (X₂ → W₂ → Set) → Reduction X₁ W₁ X₂ W₂ → Set
+Complete : ∀ {a b} {X₁ W₁ X₂ W₂} → (X₁ → W₁ → Set a) → (X₂ → W₂ → Set b) → Reduction X₁ W₁ X₂ W₂ → Set (a Level.⊔ b)
 Complete R₁ R₂ r = ∀ x w → R₁ x w → ∀ t w′ → Run (spec x) (prover x w) t w′ → R₂ (verify x t) w′
   where open Reduction r
 
@@ -123,7 +124,7 @@ r₁ ▹ r₂ = record
   module R₁ = Reduction r₁
   module R₂ = Reduction r₂
 
-compose-complete : ∀ {X₁ W₁ X₂ W₂ X₃ W₃} {R₁ : X₁ → W₁ → Set} {R₂ : X₂ → W₂ → Set} {R₃ : X₃ → W₃ → Set}
+compose-complete : ∀ {a b c} {X₁ W₁ X₂ W₂ X₃ W₃} {R₁ : X₁ → W₁ → Set a} {R₂ : X₂ → W₂ → Set b} {R₃ : X₃ → W₃ → Set c}
   (r₁ : Reduction X₁ W₁ X₂ W₂) (r₂ : Reduction X₂ W₂ X₃ W₃) →
   Complete R₁ R₂ r₁ → Complete R₂ R₃ r₂ → Complete R₁ R₃ (r₁ ▹ r₂)
 compose-complete r₁ r₂ c₁ c₂ x w rel t w₃ r =
@@ -159,7 +160,7 @@ record Stage (X W X′ : Set) : Set₁ where
     prover : (x : X) → W → Strategy (spec x) ⊤
     verify : (x : X) → Transcript (spec x) → X′
 
-StageComplete : ∀ {X W X′} → (X → W → Set) → (X′ → W → Set) → Stage X W X′ → Set
+StageComplete : ∀ {a b} {X W X′} → (X → W → Set a) → (X′ → W → Set b) → Stage X W X′ → Set (a Level.⊔ b)
 StageComplete R R′ st = ∀ x w → R x w → ∀ t → Run (spec x) (prover x w) t tt → R′ (verify x t) w
   where open Stage st
 
@@ -169,8 +170,8 @@ carry st = record
   ; prover = λ xc ws → map-output (Stage.spec st (proj₁ xc)) (λ _ → ws) (Stage.prover st (proj₁ xc) (proj₁ ws))
   ; verify = λ xc t → Stage.verify st (proj₁ xc) t , proj₂ xc }
 
-carry-complete : ∀ {X W X′} {C S : Set} {R : X → W → Set} {R′ : X′ → W → Set} (st : Stage X W X′)
-  (Link : C → W → S → Set) → StageComplete R R′ st →
+carry-complete : ∀ {a b l} {X W X′} {C S : Set} {R : X → W → Set a} {R′ : X′ → W → Set b} (st : Stage X W X′)
+  (Link : C → W → S → Set l) → StageComplete R R′ st →
   Complete (λ xc ws → R (proj₁ xc) (proj₁ ws) × Link (proj₂ xc) (proj₁ ws) (proj₂ ws))
            (λ xc ws → R′ (proj₁ xc) (proj₁ ws) × Link (proj₂ xc) (proj₁ ws) (proj₂ ws)) (carry st)
 carry-complete st Link c (x , k) (w , s) (rel , link) t ws′ r with map-Run (Stage.spec st x) (λ _ → (w , s)) (Stage.prover st x w) t ws′ r
