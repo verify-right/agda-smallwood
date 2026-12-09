@@ -86,6 +86,13 @@ private
   eval-fromVec : ∀ {n} (v : Vec Carrier (suc n)) x → eval (fromVec v) x ≈ evalᵛ v x
   eval-fromVec v x = trans (sym (eval-toVec (fromVec v) x)) (reflexive (P.cong (λ u → evalᵛ u x) (to-from v)))
 
+-- Lemmas reused by `SmallWood.LinearizationSoundness`.
+eval-fromVec′ : ∀ {n} (v : Vec Carrier (suc n)) x → eval (fromVec v) x ≈ evalᵛ v x
+eval-fromVec′ = eval-fromVec
+
+apply-constant′ : ∀ c z → apply ω τ (constant c) z ≈ c
+apply-constant′ = apply-constant
+
 module _ (masks : Fin M → Form ω τ) (extra : Form ω τ) where
 
   module _ (i : Instance ω τ M) where
@@ -236,3 +243,10 @@ module _ (masks : Fin M → Form ω τ) (extra : Form ω τ) where
       C₂ = combine ω τ (Λ.weight r) (ψ₂ i)
       C₃ = combine ω τ (Λ.weight r) (ψ₃ i)
       C₄ = combine ω τ (Λ.weight r) (F₄ i masked)
+
+  weighted′ : ∀ {n} (rs : Vec Carrier n) us (G : Fin n → Form ω τ) z r →
+    apply ω τ (combine ω τ (Weights.weight rs us r) G) z ≈ evalᵛ (interpolate rs us (λ j → apply ω τ (G j) z)) r
+  weighted′ = weighted
+
+  rearrange′ : ∀ v a b c d → (v * a + (- 1#) * b) + (- c) * d ≈ v * a - b - c * d
+  rearrange′ = rearrange
