@@ -36,7 +36,7 @@ open import SmallWood.LCS K _≟_ n s₀ s′ Ω Ω′ units units-Ω using (dP;
 open CommutativeRing K
 open import Polynomial.Dense K using (Poly; eval; pad; pad-eval)
 
-open import SmallWood.DECS K _≟_ dQ η (suc n) h 𝔼 Γ _≟ᴰ_ node {DecsData} {Evaluations} leaf using (Rand; decs)
+open import SmallWood.DECS K _≟_ dQ η (suc n) h 𝔼 _≟ᴰ_ node {DecsData} {Evaluations} leaf using (Rand; decs)
 
 private
   lift : Poly dP → Poly dQ
@@ -59,7 +59,7 @@ private
   vals-answer (Ps , M) j = refl ∷ lifted Ps (lookup 𝔼 j)
 
 decs-lcs : Scheme DecsData (Rand polys answer vals vals-answer) (Fin (SmallWood.Merkle.leaves h)) Evaluations
-decs-lcs = decs polys answer vals vals-answer
+decs-lcs = decs polys answer vals vals-answer Γ
 
 meaning : ∀ d j → Scheme.answer decs-lcs d j ≡ evaluations d (lookup 𝔼 j)
 meaning d j = P.refl
