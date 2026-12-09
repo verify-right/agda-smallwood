@@ -14,6 +14,7 @@ import SmallWood.PaddedInterpolation
 import SmallWood.MaskingSimulation
 import SmallWood.LVCS
 import SmallWood.MaskedMessages
+import SmallWood.ShiftedColumn
 import SmallWood.MultipointCheck
 import SmallWood.DegreeTest
 import SmallWood.DegreeRows
