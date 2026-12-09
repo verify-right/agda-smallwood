@@ -64,6 +64,7 @@ import SmallWood.Compiler2SmallWood
 import SmallWood.SumcheckRankOne
 import SmallWood.Conjunction
 import SmallWood.RankOne
+import SmallWood.RankOnePivot
 import SmallWood.Layout
 import SmallWood.Compiler1
 import SmallWood.Compiler1LCS
