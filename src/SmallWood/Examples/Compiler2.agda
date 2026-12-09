@@ -12,15 +12,16 @@
 module SmallWood.Examples.Compiler2 where
 
 import Data.Nat.Properties as NP
+import Data.Nat.Base as N
 import Data.Vec.Properties as VecP
 import Data.Product.Properties as ProdP
 open import Function.Base using (id)
 open import Data.Unit.Base using (⊤; tt)
 open import Data.Bool.Base using (true)
 open import Data.Fin.Base as F using (Fin)
-open import Data.Vec.Base using (Vec; []; _∷_)
+open import Data.Vec.Base using (Vec; []; _∷_; lookup)
 open import Data.List.Base as List using (List)
-open import Data.Product.Base using (_×_; _,_; proj₁)
+open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
 open import Relation.Binary.PropositionalEquality as P using (_≡_)
 open import Algebra.Bundles using (CommutativeRing)
 open import SmallWood.Examples.F5 using (K; residues)
@@ -59,3 +60,36 @@ private
 
 accepts : verdict ≡ true
 accepts = P.refl
+
+------------------------------------------------------------------------
+-- The same run with the Merkle DECS of Fig. 4 for both commitments:
+-- domain 𝔼 = (0, 1, 2, 3), η = 1, Γ = (1, 2, 3), DECS mask
+-- 2 + X² + 3X³, seeds (5, 6, 7, 8), toy hash functions on ℕ
+-- (node a b = a + 2b, leaf((v, x), m, j, ρ) = x + ρ). The MPCS opens
+-- index 3 and the LCS index 0.
+
+𝔼 : Vec Carrier 4
+𝔼 = 0 ∷ 1 ∷ 2 ∷ 3 ∷ []
+
+open import SmallWood.LCSDECS K (Finite._≟_ residues) 2 1 1 Ω Ω′ units units-Ω 1 2 𝔼 ((1 ∷ 2 ∷ 3 ∷ []) ∷ [])
+  NP._≟_ (λ a b → a N.+ 2 N.* b) (λ vx _ _ ρ → proj₂ vx N.+ ρ) using (decs-lcs; meaning)
+
+pipeline-merkle = compiler2-smallwood sumcheck (rows 1 1) (rows-inner 1 1) (λ _ → F.zero , F.zero) ranked P.refl
+  (lookup 𝔼) decs-lcs meaning (lookup 𝔼) decs-lcs meaning (linear-only {4}) (linear-only-on sumcheck (λ a → RankLeOne (rows 1 1 a)))
+
+private
+  verdict-merkle =
+    let z = (1 ∷ 2 ∷ 3 ∷ 4 ∷ []) , (1 ∷ 2 ∷ 3 ∷ 4 ∷ [])
+        R = (1 ∷ []) ∷ (2 ∷ []) ∷ []
+        Md : Poly 3
+        Md = 2 ▹ (0 ▹ (1 ▹ con 3))
+        rd = (Md ∷ []) , (5 ∷ 6 ∷ 7 ∷ 8 ∷ [])
+        three = F.suc (F.suc (F.suc F.zero))
+    in Reduction.verify pipeline-merkle 0 (proj₁ (run (Reduction.spec pipeline-merkle 0)
+         (Reduction.prover pipeline-merkle 0 (z , (R , M , rd) , (R , M , rd)))
+         (λ _ → λ _ → 2 , λ _ → 3 , λ _ → λ _ → λ _ →
+           λ _ → 2 , λ _ → (three List.∷ List.[]) , λ _ → λ _ → 2 , λ _ → (three List.∷ List.[]) , λ _ →
+           λ _ → 2 , λ _ → (three List.∷ List.[]) , λ _ → (1 ∷ 2 ∷ 3 ∷ []) , λ _ → (F.zero List.∷ List.[]) , λ _ → tt)))
+
+accepts-merkle : verdict-merkle ≡ true
+accepts-merkle = P.refl

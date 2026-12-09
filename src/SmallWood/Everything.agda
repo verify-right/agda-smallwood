@@ -37,6 +37,7 @@ import SmallWood.Sumcheck
 import SmallWood.SumcheckVerifier
 import SmallWood.Merkle
 import SmallWood.DECS
+import SmallWood.LCSDECS
 import SmallWood.LCS
 import SmallWood.MPCS
 import SmallWood.Compiler2SmallWood
