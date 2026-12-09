@@ -56,14 +56,13 @@ Bounded g = ∀ x → (0ℚ ≤ g x) × (g x ≤ 1ℚ)
 average : ∀ {C : Set} → Sampler C → (C → ℚ) → ℚ
 average (n , d , pick) f = E (weights d) (λ i → f (pick i))
 
+-- E[f + ε] = E[f] + ε.
+E-shift : ∀ {n} (d : Distribution n) f ε → E (weights d) (λ i → f i ℚ.+ ε) ≡ E (weights d) f ℚ.+ ε
+E-shift d f ε = P.trans (E-+ (weights d) f (λ _ → ε)) (P.cong (E (weights d) f ℚ.+_)
+  (P.trans (E-cong {w = weights d} (λ _ → P.refl) (λ _ → P.sym (QP.*-identityʳ ε)))
+    (P.trans (E-scale (weights d) ε (λ _ → 1ℚ)) (P.trans (P.cong (ε ℚ.*_) (normalized d)) (QP.*-identityʳ ε)))))
+
 private
-
-  -- E[f + ε] = E[f] + ε.
-  E-shift : ∀ {n} (d : Distribution n) f ε → E (weights d) (λ i → f i ℚ.+ ε) ≡ E (weights d) f ℚ.+ ε
-  E-shift d f ε = P.trans (E-+ (weights d) f (λ _ → ε)) (P.cong (E (weights d) f ℚ.+_)
-    (P.trans (E-cong {w = weights d} (λ _ → P.refl) (λ _ → P.sym (QP.*-identityʳ ε)))
-      (P.trans (E-scale (weights d) ε (λ _ → 1ℚ)) (P.trans (P.cong (ε ℚ.*_) (normalized d)) (QP.*-identityʳ ε)))))
-
   E-≤-shift : ∀ {n} (d : Distribution n) {f h} ε → (∀ i → f i ≤ h i ℚ.+ ε) → E (weights d) f ≤ E (weights d) h ℚ.+ ε
   E-≤-shift d {h = h} ε le = QP.≤-trans (E-mono (nonneg d) le) (QP.≤-reflexive (E-shift d h ε))
 
