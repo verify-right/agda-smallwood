@@ -32,6 +32,9 @@ listSampler c cs = suc (length cs) , uniform (length cs) , List.lookup (c ∷ cs
 inv : ℕ → ℚ
 inv n = ℚ.1/_ (ofℕ (suc n)) {{QP.pos⇒nonZero (ofℕ (suc n)) {{ofℕ-suc-positive n}}}}
 
+inv-nonneg : ∀ n → 0ℚ ≤ inv n
+inv-nonneg n = QP.nonNegative⁻¹ _ {{QP.pos⇒nonNeg (inv n) {{QP.1/pos⇒pos (ofℕ (suc n)) {{ofℕ-suc-positive n}}}}}}
+
 -- a/(q·a) = 1/q: if |cs| + 1 = q·a, then a/(|cs| + 1) = 1/q.
 inv-scale : ∀ L q a → suc L ≡ suc q N.* a → inv L ℚ.* ofℕ a ≡ inv q
 inv-scale L q a eq = begin
@@ -82,8 +85,5 @@ ofℕ-mono {suc a} {suc b} (N.s≤s le) = QP.+-monoʳ-≤ 1ℚ (ofℕ-mono le)
 uniform-list-bound : ∀ {C : Set} (b : C → Bool) c cs {k} → FW.count b (c ∷ cs) N.≤ k →
   Pr (weights (uniform (length cs))) (λ i → b (List.lookup (c ∷ cs) i)) ≤ inv (length cs) ℚ.* ofℕ k
 uniform-list-bound b c cs {k} le = QP.≤-trans (QP.≤-reflexive (uniform-Pr (length cs) (λ i → b (List.lookup (c ∷ cs) i))))
-  (QP.*-monoˡ-≤-nonNeg (inv (length cs)) {{inv-nonneg}}
+  (QP.*-monoˡ-≤-nonNeg (inv (length cs)) {{ℚ.nonNegative (inv-nonneg (length cs))}}
     (ofℕ-mono (NP.≤-trans (NP.≤-reflexive (count-lookup b (c ∷ cs))) le)))
-  where
-  inv-nonneg : ℚ.NonNegative (inv (length cs))
-  inv-nonneg = QP.pos⇒nonNeg (inv (length cs)) {{QP.1/pos⇒pos (ofℕ (suc (length cs))) {{ofℕ-suc-positive (length cs)}}}}

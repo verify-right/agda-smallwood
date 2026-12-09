@@ -72,7 +72,7 @@ open import SmallWood.Commitment using (Scheme)
 open import SmallWood.Probability using (Law; expect)
 open import SmallWood.Statistical using (sound-⊕; E-const)
 import Probability.Rational
-open import SmallWood.Transition using (listSampler; keep; count-keep; length-keep; inv; inv-scale; uniform-list-bound)
+open import SmallWood.Transition using (listSampler; keep; count-keep; length-keep; inv; inv-nonneg; inv-scale; uniform-list-bound)
 open import SmallWood.LCS K (Finite._≟_ FK) n s₀ s′ Ω Ω′ units units-Ω
 open import SmallWood.RankOne K using (inner)
 open import Polynomial.Dense K using (Poly; eval; addP; scale)
@@ -188,6 +188,9 @@ private
 -- 1/|K|.
 ε-batch : ℚ
 ε-batch = inv q′
+
+0≤ε-batch : 0ℚ ≤ ε-batch
+0≤ε-batch = inv-nonneg q′
 
 -- The batching step: if eⱼ ≠ 0, then for γ uniform on K^m the affine form
 -- c₀ + Σₖ γₖeₖ vanishes with probability exactly 1/|K|; here, at most.
