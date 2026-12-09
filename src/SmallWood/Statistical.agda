@@ -35,6 +35,7 @@ open import Algebra.Properties.CommutativeMonoid.Sum (CommutativeRing.+-commutat
 open import Algebra.Properties.Semiring.Sum (CommutativeRing.semiring QP.+-*-commutativeRing) using (*-distribˡ-sum)
 open import SmallWood.Interaction
 open import Data.Bool.Base using (Bool; true; false)
+import Data.Bool.Base
 import Probability.Rational
 open import SmallWood.Probability using (Sampler; Law; expect; law-⊕; expect-⊕)
 
@@ -129,6 +130,18 @@ expect-const done a l c = P.refl
 expect-const (send M k) (m , p) l c = expect-const (k m) p (l m) c
 expect-const (challenge C k) p ((n , d , pick) , l) c = P.trans
   (E-cong {w = weights d} (λ _ → P.refl) (λ i → expect-const (k (pick i)) (p (pick i)) (l (pick i)) c)) (E-const d c)
+
+-- Union bound: Pr[a ∨ b] ≤ Pr[a] + Pr[b].
+union-bound : ∀ s {A} (p : Strategy s A) l (a b : Transcript s → Bool) →
+  expect s p l (λ t _ → Probability.Rational.indicator (a t Data.Bool.Base.∨ b t))
+    ≤ expect s p l (λ t _ → Probability.Rational.indicator (a t)) ℚ.+ expect s p l (λ t _ → Probability.Rational.indicator (b t))
+union-bound s p l a b = QP.≤-trans (expect-mono s p l (λ t _ → leaf (a t) (b t))) (QP.≤-reflexive (expect-+ s p l _ _))
+  where
+  open Probability.Rational using (indicator)
+  leaf : ∀ x y → indicator (x Data.Bool.Base.∨ y) ≤ indicator x ℚ.+ indicator y
+  leaf true true = QP.≤-trans (QP.≤-reflexive (P.sym (QP.+-identityʳ 1ℚ))) (QP.+-monoʳ-≤ 1ℚ (QP.nonNegative⁻¹ 1ℚ))
+  leaf true false = QP.≤-reflexive (P.sym (QP.+-identityʳ 1ℚ))
+  leaf false y = QP.≤-reflexive (P.sym (QP.+-identityˡ (indicator y)))
 
 -- Pointwise errors δ average to the error E[δ].
 E-close-by : ∀ {n} (d : Distribution n) {δ f h} → (∀ i → Close (δ i) (f i) (h i)) → Close (E (weights d) δ) (E (weights d) f) (E (weights d) h)

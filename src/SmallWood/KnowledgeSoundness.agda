@@ -325,6 +325,14 @@ module _ {X W : Set} where
           (P.trans (here-safe sc sp cstate pstate extracted) (P.cong (λ c → not (is-cheating c)) initial)) P̃)))
       where L = laws sc sp lc lp
 
+    -- With an assumed bound ε_H on Pr[hash-bad] (Theorem 1's ε_H; e.g.
+    -- `DECSExtraction.Extractor.hash-sound`), the bound is constant.
+    knowledge-budget-ε : ∀ Bc Bp εH → 0ℚ ≤ Bp → Within sc cerr Bc → (∀ θ x → Within (sp θ x) (perr θ x) Bp) →
+      ∀ {A} (P̃ : Strategy (Interaction sc sp) A) →
+      expect (Interaction sc sp) P̃ (laws sc sp lc lp) (λ t _ → indicator (hash-bad t)) ≤ εH →
+      expect (Interaction sc sp) P̃ (laws sc sp lc lp) (λ t _ → indicator (fails t)) ≤ (Bc ℚ.+ Bp) ℚ.+ εH
+    knowledge-budget-ε Bc Bp εH 0≤Bp wc wp P̃ hs = QP.≤-trans (knowledge-budget Bc Bp 0≤Bp wc wp P̃) (QP.+-monoʳ-≤ (Bc ℚ.+ Bp) hs)
+
   ------------------------------------------------------------------------
   -- The uniform, hash-free special case.
 
