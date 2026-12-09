@@ -27,6 +27,8 @@ open import Data.Vec.Base using (lookup)
 open import Relation.Binary.PropositionalEquality as P using (_≡_)
 open import Probability.Finite using (vectors; sum-product; product)
 import SmallWood.Batching
+open import SmallWood.PIOPSoundness using (rows-bound)
+open import Data.Nat.Base using (_≤_)
 
 private
   module F = CommutativeRing F
@@ -69,3 +71,31 @@ module Rows {n η} (e : Fin n → F.Carrier) (offset : Fin η → F.Carrier) (j 
     product-cong : ∀ {k} {g h : Fin k → ℕ} → (∀ r → g r ≡ h r) → product M.finite g ≡ product M.finite h
     product-cong {zero} e′ = P.refl
     product-cong {suc k} e′ = P.cong₂ _*_ (e′ Fin.zero) (product-cong (λ r → e′ (Fin.suc r)))
+
+------------------------------------------------------------------------
+-- Affine concentration of a challenge distribution (weights w).
+
+-- Pr_γ[c + ⟨γ, e⟩ = 0] ≤ P/Q for every nonzero e and every offset c.
+AffinelyConcentrated : ∀ n → ((Fin n → F.Carrier) → ℕ) → ℕ → ℕ → Set ℓf
+AffinelyConcentrated n w P Q = ∀ (e : Fin n → F.Carrier) j (nz : ¬ e j F.≈ F.0#) c →
+  let module M = B.Merge e j (inv (e j)) (inverse (e j) nz) in
+  Finite.sum M.finite (λ γ → w γ * M.zero-test (c F.+ M.L γ)) * Q ≤ P * Finite.sum M.finite w
+
+-- The uniform distribution is affinely concentrated with P/Q = 1/q.
+uniform-concentrated : ∀ n → AffinelyConcentrated n (λ _ → 1) 1 FF.size
+uniform-concentrated n e j nz c = NP.≤-reflexive (P.trans
+  (P.cong (_* FF.size) (Finite.sum-cong M.finite (λ γ → NP.*-identityˡ (M.zero-test (c F.+ M.L γ)))))
+  (P.trans (M.affine-cancel-count c) (P.sym (P.trans (NP.*-identityˡ _) (P.trans (Finite.sum-one M.finite) M.size)))))
+  where module M = B.Merge e j (inv (e j)) (inverse (e j) nz)
+
+-- ρ independent rows from an affinely concentrated distribution, each
+-- with its own offset (the oracle's mask sums c_r): all pass with
+-- probability at most (P/Q)^ρ.
+concentrated-rows : ∀ {n ρ} (w : (Fin n → F.Carrier) → ℕ) {P Q} → AffinelyConcentrated n w P Q →
+  ∀ (e : Fin n → F.Carrier) j (nz : ¬ e j F.≈ F.0#) (offset : Fin ρ → F.Carrier) →
+  let module M = B.Merge e j (inv (e j)) (inverse (e j) nz) in
+  Finite.sum (vectors M.finite ρ) (λ Γ → product M.finite (λ r → w (lookup Γ r) * M.zero-test (offset r F.+ M.L (lookup Γ r)))) * Q ^ ρ
+    ≤ P ^ ρ * Finite.sum M.finite w ^ ρ
+concentrated-rows {n} {ρ} w {P} {Q} conc e j nz offset =
+  rows-bound M.finite ρ (λ r γ → w γ * M.zero-test (offset r F.+ M.L γ)) P Q (Finite.sum M.finite w) (λ r → conc e j nz (offset r))
+  where module M = B.Merge e j (inv (e j)) (inverse (e j) nz)

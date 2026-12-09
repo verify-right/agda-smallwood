@@ -18,6 +18,8 @@ import SmallWood.ShiftedColumn
 import SmallWood.MultipointCheck
 import SmallWood.DegreeTest
 import SmallWood.DegreeRows
+import SmallWood.PIOPSoundness
+import SmallWood.PACSChallenge
 import SmallWood.Examples.Hiding
 import SmallWood.Examples.ConditionalView
 import SmallWood.Examples.ProofRepairs
