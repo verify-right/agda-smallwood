@@ -26,6 +26,7 @@ module SmallWood.Commitment where
 open import Data.Bool.Base using (Bool; true; false; _∧_)
 open import Data.Unit.Base using (⊤; tt)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Data.List.Base using (List; []; _∷_)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Relation.Nullary.Decidable using (does; yes; no)
@@ -76,6 +77,22 @@ blind ans = record
   ; check = λ _ _ _ _ → true
   ; reveal-answer = λ _ _ _ → P.refl
   ; reveal-check = λ _ _ _ → P.refl }
+
+-- Two schemes side by side: data (d₁, d₂), queries to either part.
+-- Compiler 2 uses an MPCS on w and an LCS on t this way.
+pair : ∀ {D₁ D₂ R₁ R₂ Q₁ Q₂ V} → Scheme D₁ R₁ Q₁ V → Scheme D₂ R₂ Q₂ V → Scheme (D₁ × D₂) (R₁ × R₂) (Q₁ ⊎ Q₂) V
+pair s₁ s₂ = record
+  { Com = S₁.Com × S₂.Com ; State = S₁.State × S₂.State ; Proof = S₁.Proof ⊎ S₂.Proof
+  ; commit = λ d ρ → let c₁ = S₁.commit (proj₁ d) (proj₁ ρ) ; c₂ = S₂.commit (proj₂ d) (proj₂ ρ) in (proj₁ c₁ , proj₁ c₂) , (proj₂ c₁ , proj₂ c₂)
+  ; answer = λ { d (inj₁ q) → S₁.answer (proj₁ d) q ; d (inj₂ q) → S₂.answer (proj₂ d) q }
+  ; reveal = λ { s (inj₁ q) → let r = S₁.reveal (proj₁ s) q in proj₁ r , inj₁ (proj₂ r)
+               ; s (inj₂ q) → let r = S₂.reveal (proj₂ s) q in proj₁ r , inj₂ (proj₂ r) }
+  ; check = λ { c (inj₁ q) v (inj₁ π) → S₁.check (proj₁ c) q v π ; c (inj₂ q) v (inj₂ π) → S₂.check (proj₂ c) q v π ; _ _ _ _ → false }
+  ; reveal-answer = λ { d ρ (inj₁ q) → S₁.reveal-answer (proj₁ d) (proj₁ ρ) q ; d ρ (inj₂ q) → S₂.reveal-answer (proj₂ d) (proj₂ ρ) q }
+  ; reveal-check = λ { d ρ (inj₁ q) → S₁.reveal-check (proj₁ d) (proj₁ ρ) q ; d ρ (inj₂ q) → S₂.reveal-check (proj₂ d) (proj₂ ρ) q } }
+  where
+  module S₁ = Scheme s₁
+  module S₂ = Scheme s₂
 
 ------------------------------------------------------------------------
 -- Reductions.

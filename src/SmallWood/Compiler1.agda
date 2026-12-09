@@ -46,14 +46,10 @@ module _ {X : Set} {R : X → Vec A ω → Set ℓ} {sh : Shape} (ip : SCIP X R 
     Z = Witness ω τ
     Query = Form ω τ × Carrier
 
-  -- The linear constraints of an instance hold.
-  LinearHolds : Instance ω τ → Z → Set ℓ
-  LinearHolds i z = All (λ fv → apply ω τ (proj₁ fv) z ≈ proj₂ fv) (Instance.linear i)
-
   module _ {Rand : Set} (sc : Scheme Z Rand Query Carrier)
     (meaning : ∀ z q → Scheme.answer sc z q ≡ apply ω τ (proj₁ q) z)
     (linearize : Stage (Instance ω τ) Z (Instance ω τ))
-    (linearize-complete : StageComplete (Satisfies ω τ) LinearHolds linearize) where
+    (linearize-complete : StageComplete (Satisfies ω τ) (LinearHolds ω τ) linearize) where
 
     -- An opened value is good when it equals the constraint's target.
     good : Query → Carrier → Bool
@@ -63,7 +59,7 @@ module _ {X : Set} {R : X → Vec A ω → Set ℓ} {sh : Shape} (ip : SCIP X R 
     compiler1 = commit-stage sc ▹ (carry (cbip ip) ▹ (carry linearize ▹ prove sc Instance.linear good))
 
     private
-      valid : ∀ {i z} → LinearHolds i z → Valid sc Instance.linear good i z
+      valid : ∀ {i z} → LinearHolds ω τ i z → Valid sc Instance.linear good i z
       valid {i} {z} = All.map (λ {q} h → accept q h)
         where
         accept : ∀ q → apply ω τ (proj₁ q) z ≈ proj₂ q → good q (Scheme.answer sc z q) ≡ true
@@ -83,7 +79,7 @@ module _ {X : Set} {R : X → Vec A ω → Set ℓ} {sh : Shape} (ip : SCIP X R 
       compose-complete {R₂ = Linked (λ x z → R x (proj₁ z))} {R₃ = Accept} (commit-stage sc) _ (commit-complete sc (λ x z → R x (proj₁ z)))
         (compose-complete {R₂ = Linked (Satisfies ω τ)} {R₃ = Accept} (carry (cbip ip)) _ (carry-complete {R = λ x z → R x (proj₁ z)} {R′ = Satisfies ω τ} (cbip ip) (Committed sc) (cbip-complete ip))
           (compose-complete {R₂ = Linked (Valid sc Instance.linear good)} {R₃ = Accept} (carry linearize) (prove sc Instance.linear good)
-            (weaken {R₂ = Linked LinearHolds} {R₂′ = Linked (Valid sc Instance.linear good)} (carry linearize) (λ {x} {w} hc → valid {proj₁ x} {proj₁ w} (proj₁ hc) , proj₂ hc) (carry-complete {R = Satisfies ω τ} {R′ = LinearHolds} linearize (Committed sc) linearize-complete))
+            (weaken {R₂ = Linked (LinearHolds ω τ)} {R₂′ = Linked (Valid sc Instance.linear good)} (carry linearize) (λ {x} {w} hc → valid {proj₁ x} {proj₁ w} (proj₁ hc) , proj₂ hc) (carry-complete {R = Satisfies ω τ} {R′ = LinearHolds ω τ} linearize (Committed sc) linearize-complete))
             (prove-complete sc Instance.linear good)))
 
 -- A stage that proves only the linear constraints. It is complete for
@@ -94,5 +90,5 @@ linear-only : ∀ {τ} → Stage (Instance ω τ) (Witness ω τ) (Instance ω �
 linear-only = record { spec = λ _ → done ; prover = λ _ _ → Data.Unit.Base.tt ; verify = λ i _ → i }
   where import Data.Unit.Base
 
-linear-only-complete : ∀ {τ} → StageComplete (Satisfies ω τ) (λ i z → All (λ fv → apply ω τ (proj₁ fv) z ≈ proj₂ fv) (Instance.linear i)) (linear-only {τ})
+linear-only-complete : ∀ {τ} → StageComplete (Satisfies ω τ) (LinearHolds ω τ) (linear-only {τ})
 linear-only-complete i z s _ _ = proj₁ s

@@ -85,3 +85,7 @@ module _ (ω τ : ℕ) where
   Satisfies : Instance → Witness → Set ℓ
   Satisfies x z = All (λ fv → apply (proj₁ fv) z ≈ proj₂ fv) (Instance.linear x)
                 × All (λ fs → apply (proj₁ fs) z * apply (proj₁ (proj₂ fs)) z ≈ apply (proj₂ (proj₂ fs)) z) (Instance.mult x)
+
+  -- Only the linear constraints hold (the output of linearization).
+  LinearHolds : Instance → Witness → Set ℓ
+  LinearHolds x z = All (λ fv → apply (proj₁ fv) z ≈ proj₂ fv) (Instance.linear x)
