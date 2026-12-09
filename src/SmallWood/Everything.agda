@@ -36,6 +36,7 @@ import SmallWood.KnowledgeSoundness
 import SmallWood.CBIPSoundness
 import SmallWood.Transition
 import SmallWood.LinearizationRBR
+import SmallWood.MultipointRBR
 import SmallWood.Examples.Probability
 import SmallWood.Commitment
 import SmallWood.SVCS
