@@ -8,6 +8,7 @@ import SmallWood.Hiding
 import SmallWood.Elimination
 import SmallWood.StarHiding
 import SmallWood.StarCover
+import SmallWood.StarArithmetic
 import SmallWood.MaskSpace
 import SmallWood.PaddedInterpolation
 import SmallWood.MaskingSimulation

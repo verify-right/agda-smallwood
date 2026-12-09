@@ -56,6 +56,7 @@ import Algebra.Properties.Semiring.Sum as SSum
 import Data.Fin.Base
 import SmallWood.Elimination
 import SmallWood.StarHiding
+import SmallWood.StarArithmetic as StarArithmetic
 import Probability.AffineUniform
 import Probability.FixedWeight
 import Probability.Finite
@@ -338,3 +339,26 @@ module Bound (a b : ℕ) where
     B = Finite.sum (Probability.Finite.vectors FK ℓ) C.bad
     X = Data.List.Base.sum (map (λ ψ → FK.sum (C.arm ψ) ^ a * Nn ^ b) Φ)
     Y = length (E.rows d) * ((q ^ d ∸ 1) ^ a * Nn ^ b)
+
+  -- Normalized form, cross-multiplied, for d = d′ + 1 and q ≥ 2:
+  --   #bad·N·q^a ≤ ℓ·N^ℓ·q^a + 2·q^d′·N^(ℓ+1),
+  -- i.e. Pr[bad] ≤ ℓ/N + 2·q^(d′−a) = ℓ/N + 2·q^(−(k−η+1)) with k = a + 1
+  -- masks and η = d + 1. SmallWood+ Lemma 2 states 4ℓ/N + 2·q^(−(k−η+1)).
+  bad-normalized : ∀ {d′} → d ≡ suc d′ → ∀ {r} → q ≡ suc (suc r) →
+    Finite.sum (Probability.Finite.vectors FK ℓ) C.bad * Nn * q ^ a ≤ ℓ * Nn ^ ℓ * q ^ a + 2 * q ^ d′ * Nn ^ suc ℓ
+  bad-normalized {d′} d≡ {r} q≡ = StarArithmetic.normalize _ M (q ^ d ∸ 1) Nn q (q ^ d′) a b family ratio bad-bound
+    where
+    M = length (E.rows d)
+    family : M ≤ 2 * q ^ d′
+    family = StarArithmetic.family-bound M r (q ^ d′)
+      (P.subst (λ Q → M * Q + 1 ≡ M + Q * q ^ d′) q≡ (P.subst (λ D → M * q + 1 ≡ M + q ^ D) d≡ (E.rows-count d)))
+    size : Nn ≡ q * q ^ d
+    size = H.field-size basis independent
+    ratio : (q ^ d ∸ 1) ^ a * q ^ a ≤ Nn ^ a
+    ratio = P.subst (λ n → (q ^ d ∸ 1) ^ a * q ^ a ≤ n ^ a) (P.sym size) (StarArithmetic.ratio-power q d a)
+
+  -- K = F: no functionals, and only zero coordinates are bad.
+  bad-degree-one : d ≡ 0 → Finite.sum (Probability.Finite.vectors FK ℓ) C.bad ≤ ℓ * Nn ^ (ℓ ∸ 1)
+  bad-degree-one d≡0 = NP.≤-trans bad-bound (NP.≤-reflexive (P.trans
+    (P.cong (ℓ * Nn ^ (ℓ ∸ 1) +_) (P.cong (_* ((q ^ d ∸ 1) ^ a * Nn ^ b)) (P.cong (λ D → length (E.rows D)) d≡0)))
+    (NP.+-identityʳ _)))
