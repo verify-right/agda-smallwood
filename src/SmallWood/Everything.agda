@@ -42,4 +42,5 @@ import SmallWood.Compiler2
 import SmallWood.Examples.Compiler1
 import SmallWood.Examples.Linearization
 import SmallWood.Examples.Sumcheck
+import SmallWood.Examples.LCS
 import SmallWood.Examples.Interaction
