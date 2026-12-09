@@ -35,6 +35,8 @@ import SmallWood.Lagrange
 import SmallWood.LinearizationStage
 import SmallWood.Sumcheck
 import SmallWood.SumcheckVerifier
+import SmallWood.Merkle
+import SmallWood.DECS
 import SmallWood.LCS
 import SmallWood.MPCS
 import SmallWood.Compiler2SmallWood
