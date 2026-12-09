@@ -105,3 +105,61 @@ module _ {S : Set} (doomed : S → Bool) (ε : ℚ) where
                                 (QP.≤-reflexive (P.sym (QP.+-identityˡ _)))
     split i false e = QP.≤-trans (proj₂ (expect-bounded (k (pick i)) (p (pick i)) (l (pick i)) (λ t _ → ind-bounded (not (doomed (final (k (pick i)) (σ (pick i)) t))))))
       (QP.≤-trans (QP.≤-reflexive (P.sym (QP.+-identityʳ 1ℚ))) (QP.+-monoʳ-≤ 1ℚ (rε-nonneg r 0≤ε)))
+
+------------------------------------------------------------------------
+-- Per-round error budgets.
+--
+-- Each challenge node has its own error (a `Label ℚ`). `Within s e B`:
+-- every path's errors sum to at most B. Then a doomed root escapes with
+-- probability at most B (`doomed-budget`), which is tighter than r·max ε
+-- when the rounds have different errors.
+
+module _ {S : Set} (doomed : S → Bool) where
+
+  Within : ∀ s → Label ℚ s → ℚ → Set
+  Within done e B = 0ℚ ≤ B
+  Within (send M k) (_ , e) B = (0ℚ ≤ B) × (∀ m → Within (k m) (e m) B)
+  Within (challenge C k) (ε , e) B = (0ℚ ≤ B) × (∀ c → Within (k c) (e c) (B ℚ.- ε))
+
+  PreservesBy : ∀ s → Label S s → Label ℚ s → Law s → Set
+  PreservesBy done σ e l = ⊤
+  PreservesBy (send M k) (a , σ) (_ , e) l =
+    (doomed a ≡ true → ∀ m → doomed (here (k m) (σ m)) ≡ true) × (∀ m → PreservesBy (k m) (σ m) (e m) (l m))
+  PreservesBy (challenge C k) (a , σ) (ε , e) ((n , d , pick) , l) =
+    (doomed a ≡ true → Pr (weights d) (λ i → not (doomed (here (k (pick i)) (σ (pick i))))) ≤ ε) ×
+    (∀ c → PreservesBy (k c) (σ c) (e c) (l c))
+
+  private
+    ind-bounded′ : ∀ b → (0ℚ ≤ indicator b) × (indicator b ≤ 1ℚ)
+    ind-bounded′ true = QP.nonNegative⁻¹ 1ℚ , QP.≤-refl
+    ind-bounded′ false = QP.≤-refl , QP.nonNegative⁻¹ 1ℚ
+    Within-nonneg : ∀ s e B → Within s e B → 0ℚ ≤ B
+    Within-nonneg done e B w = w
+    Within-nonneg (send M k) (_ , e) B w = proj₁ w
+    Within-nonneg (challenge C k) (ε , e) B w = proj₁ w
+
+  doomed-budget : ∀ s σ e B l → Within s e B → PreservesBy s σ e l → doomed (here s σ) ≡ true →
+    ∀ {A} (p : Strategy s A) → escape doomed 0ℚ s p σ l ≤ B
+  doomed-budget done σ e B l w _ dm a rewrite dm = w
+  doomed-budget (send M k) (a , σ) (_ , e) B l w (keep , ps) dm (m , p) =
+    doomed-budget (k m) (σ m) (e m) B (l m) (proj₂ w m) (ps m) (keep dm m) p
+  doomed-budget (challenge C k) (a , σ) (ε , e) B ((n , d , pick) , l) (_ , w) (esc , ps) dm p = begin
+    E (weights d) (λ i → escape doomed 0ℚ (k (pick i)) (p (pick i)) (σ (pick i)) (l (pick i)))
+      ≤⟨ E-mono (nonneg d) (λ i → split i (doomed (here (k (pick i)) (σ (pick i)))) P.refl) ⟩
+    E (weights d) (λ i → indicator (not (doomed (here (k (pick i)) (σ (pick i))))) ℚ.+ (B ℚ.- ε))
+      ≡⟨ E-shift d _ (B ℚ.- ε) ⟩
+    Pr (weights d) (λ i → not (doomed (here (k (pick i)) (σ (pick i))))) ℚ.+ (B ℚ.- ε)
+      ≤⟨ QP.+-monoˡ-≤ (B ℚ.- ε) (esc dm) ⟩
+    ε ℚ.+ (B ℚ.- ε)
+      ≡⟨ re ε B ⟩
+    B ∎
+    where
+    open QP.≤-Reasoning
+    re : ∀ ε B → ε ℚ.+ (B ℚ.- ε) ≡ B
+    re = solve-∀
+    split : ∀ i b → doomed (here (k (pick i)) (σ (pick i))) ≡ b →
+      escape doomed 0ℚ (k (pick i)) (p (pick i)) (σ (pick i)) (l (pick i)) ≤ indicator (not b) ℚ.+ (B ℚ.- ε)
+    split i true h = QP.≤-trans (doomed-budget (k (pick i)) (σ (pick i)) (e (pick i)) (B ℚ.- ε) (l (pick i)) (w (pick i)) (ps (pick i)) h (p (pick i)))
+                                (QP.≤-reflexive (P.sym (QP.+-identityˡ _)))
+    split i false h = QP.≤-trans (proj₂ (expect-bounded (k (pick i)) (p (pick i)) (l (pick i)) (λ t _ → ind-bounded′ (not (doomed (final (k (pick i)) (σ (pick i)) t))))))
+      (QP.≤-trans (QP.≤-reflexive (P.sym (QP.+-identityʳ 1ℚ))) (QP.+-monoʳ-≤ 1ℚ (Within-nonneg (k (pick i)) (e (pick i)) (B ℚ.- ε) (w (pick i)))))
