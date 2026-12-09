@@ -90,7 +90,7 @@ module _ {Data Rand Query Value : Set} (sc : Scheme Data Rand Query Value) where
     ; prover = λ _ dρ → let cs = commit (proj₁ dρ) (proj₂ dρ) in proj₁ cs , (proj₁ dρ , proj₂ cs)
     ; verify = λ x t → x , proj₁ t }
 
-  commit-complete : ∀ {X} (R : X → Data → Set) →
+  commit-complete : ∀ {a} {X : Set} (R : X → Data → Set a) →
     Complete (λ x dρ → R x (proj₁ dρ)) (λ xc ds → R (proj₁ xc) (proj₁ ds) × Committed sc (proj₂ xc) (proj₁ ds) (proj₂ ds)) (commit-stage {X})
   commit-complete R x (d , ρ) rel (.(proj₁ (commit d ρ)) , tt) .(d , proj₂ (commit d ρ)) (P.refl , P.refl) = rel , ρ , P.refl
 

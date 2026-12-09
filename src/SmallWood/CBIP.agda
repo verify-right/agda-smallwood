@@ -80,7 +80,7 @@ Holds : ∀ {ν} → Checks ν → Vec A ω → Vec Carrier ν → Set ℓ
 Holds ch w m = All (λ e → dot (proj₁ e) (map ι w) + proj₁ (proj₂ e) ≈ affine (proj₂ (proj₂ e)) m) (Checks.evals ch)
              × All (λ f → affine (proj₁ f) m * affine (proj₁ (proj₂ f)) m ≈ affine (proj₂ (proj₂ f)) m) (Checks.mults ch)
 
-record SCIP (X : Set) (R : X → Vec A ω → Set) (sh : Shape) : Set (Level.suc 0ℓ Level.⊔ ℓ) where
+record SCIP (X : Set) (R : X → Vec A ω → Set ℓ) (sh : Shape) : Set (Level.suc 0ℓ Level.⊔ ℓ) where
   field
     prover : X → Vec A ω → Strategy (rounds sh) ⊤
     checks : X → Coins sh → Checks (total sh)

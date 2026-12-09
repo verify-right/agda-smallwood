@@ -32,4 +32,5 @@ import SmallWood.Commitment
 import SmallWood.SVCS
 import SmallWood.CBIP
 import SmallWood.Compiler1
+import SmallWood.Examples.Compiler1
 import SmallWood.Examples.Interaction

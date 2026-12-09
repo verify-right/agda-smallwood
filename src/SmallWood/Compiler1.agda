@@ -40,7 +40,7 @@ open import SmallWood.CBIP K ι ω ρ
 
 open CommutativeRing K using (Carrier; _≈_)
 
-module _ {X : Set} {R : X → Vec A ω → Set} {sh : Shape} (ip : SCIP X R sh) where
+module _ {X : Set} {R : X → Vec A ω → Set ℓ} {sh : Shape} (ip : SCIP X R sh) where
   private
     τ = total sh N.+ ρ
     Z = Witness ω τ
@@ -85,3 +85,14 @@ module _ {X : Set} {R : X → Vec A ω → Set} {sh : Shape} (ip : SCIP X R sh) 
           (compose-complete {R₂ = Linked (Valid sc Instance.linear good)} {R₃ = Accept} (carry linearize) (prove sc Instance.linear good)
             (weaken {R₂ = Linked LinearHolds} {R₂′ = Linked (Valid sc Instance.linear good)} (carry linearize) (λ {x} {w} hc → valid {proj₁ x} {proj₁ w} (proj₁ hc) , proj₂ hc) (carry-complete {R = Satisfies ω τ} {R′ = LinearHolds} linearize (Committed sc) linearize-complete))
             (prove-complete sc Instance.linear good)))
+
+-- A stage that proves only the linear constraints. It is complete for
+-- every instance, and it is Compiler 1's linearization exactly when the
+-- instance has no multiplication constraints; otherwise it drops checks
+-- and is not sound. Used only for executable examples.
+linear-only : ∀ {τ} → Stage (Instance ω τ) (Witness ω τ) (Instance ω τ)
+linear-only = record { spec = λ _ → done ; prover = λ _ _ → Data.Unit.Base.tt ; verify = λ i _ → i }
+  where import Data.Unit.Base
+
+linear-only-complete : ∀ {τ} → StageComplete (Satisfies ω τ) (λ i z → All (λ fv → apply ω τ (proj₁ fv) z ≈ proj₂ fv) (Instance.linear i)) (linear-only {τ})
+linear-only-complete i z s _ _ = proj₁ s
