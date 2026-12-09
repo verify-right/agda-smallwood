@@ -176,3 +176,8 @@ carry-complete : ∀ {a b l} {X W X′} {C S : Set} {R : X → W → Set a} {R�
            (λ xc ws → R′ (proj₁ xc) (proj₁ ws) × Link (proj₂ xc) (proj₁ ws) (proj₂ ws)) (carry st)
 carry-complete st Link c (x , k) (w , s) (rel , link) t ws′ r with map-Run (Stage.spec st x) (λ _ → (w , s)) (Stage.prover st x w) t ws′ r
 ... | tt , r′ , P.refl = c x w rel t r′ , link
+
+-- Completeness is monotone in the output relation.
+weaken : ∀ {a b c} {X₁ W₁ X₂ W₂} {R₁ : X₁ → W₁ → Set a} {R₂ : X₂ → W₂ → Set b} {R₂′ : X₂ → W₂ → Set c}
+  (r : Reduction X₁ W₁ X₂ W₂) → (∀ {x w} → R₂ x w → R₂′ x w) → Complete R₁ R₂ r → Complete R₁ R₂′ r
+weaken r f c x w rel t w′ run = f (c x w rel t w′ run)
