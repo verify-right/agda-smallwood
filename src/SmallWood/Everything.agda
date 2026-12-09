@@ -8,6 +8,8 @@ import SmallWood.Hiding
 import SmallWood.Elimination
 import SmallWood.StarHiding
 import SmallWood.StarCover
+import SmallWood.MaskSpace
+import SmallWood.PaddedInterpolation
 import SmallWood.Examples.Hiding
 import SmallWood.Examples.ConditionalView
 import SmallWood.Batching
