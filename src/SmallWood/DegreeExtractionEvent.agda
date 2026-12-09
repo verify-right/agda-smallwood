@@ -18,6 +18,10 @@
 --     With |O'| ≥ d + 1 it interpolates y_c on the first d + 1 indices
 --     of O' (`DegreeExtraction.Anchor.anchor-fits` on anchor ∪ {j});
 --     otherwise it interpolates on O' and pads with zero coefficients.
+--   * `Union.pass-union`: for Γ uniform,
+--       Pr_Γ[some (d + 2)-subset passes] ≤ C(N, d + 2)/|K|^η,
+--     a union bound over the weight-(d + 2) vectors
+--     (`Probability.FixedWeight.fixed-weight-count`).
 -- Assumptions: K a commutative ring with decidable equality, finite (for
 -- the rows); points pairwise apart.
 open import Level using (0ℓ)
@@ -64,7 +68,14 @@ open import Probability.FixedWeight using (Vector; weight; vectors; cons; tail)
 open import SmallWood.Support
 open import SmallWood.DegreeExtraction K no-zero-divisors 𝔼 apart d using (Injective; nodes; nodes-units; Fits; top; module Anchor)
 open import SmallWood.DegreeTest K no-zero-divisors using (module Top)
-open import SmallWood.DegreeRowsUniform K FK inv inverse using (all-rows; pass)
+open import SmallWood.DegreeRowsUniform K FK inv inverse using (all-rows; pass; rows; pass-bound)
+open import SmallWood.Transition using () renaming (inv to inv′)
+open import Data.Rational.Base as ℚ using (ℚ; 0ℚ; 1ℚ) renaming (_≤_ to _≤ℚ_)
+import Data.Rational.Properties as QP
+open import Probability.Rational using (uniform; weights; Pr; E; E-+; E-mono; E-cong; ofℕ; indicator; nonneg)
+import Probability.FixedWeight as FW
+open import SmallWood.Probability using (ofℕ-+)
+open import SmallWood.Statistical using (E-const)
 
 private
   module FK = Finite FK
@@ -264,3 +275,73 @@ module Table (y : Fin k → Fin N → Carrier) (mk : Fin η → Fin N → Carrie
     covers i with fix-from eA (support a) i
     ... | i₀ , e₀ = in-v′ (lookup A i) (insert-keeps j a (lookup A i) (P.subst (λ x → a x ≡ true) e₀ (support-true a i₀)))
     cj = in-v′ j (insert-at j a)
+
+  ----------------------------------------------------------------------
+  -- Union over the (d + 2)-subsets.
+
+  module Union (c₀ : Vec (Fin k → Carrier) η) (cs : List (Vec (Fin k → Carrier) η)) (all : c₀ List.∷ cs ≡ rows k η)
+    (qη : ℕ) (pos : Finite.size FK Data.Nat.Base.^ η ≡ suc qη) where
+    private
+      w = weights (uniform (List.length cs))
+      Γ : Fin (suc (List.length cs)) → Vec (Fin k → Carrier) η
+      Γ i = List.lookup (c₀ List.∷ cs) i
+      ε = inv′ qη
+      0≤ε : 0ℚ ≤ℚ ε
+      0≤ε = SmallWood.Transition.inv-nonneg qη
+      is : Vector N → Bool
+      is v = weight v Data.Nat.Base.≡ᵇ suc (suc d)
+
+      ind-∨ : ∀ a b → indicator (a ∨ b) ≤ℚ indicator a ℚ.+ indicator b
+      ind-∨ true true = QP.≤-trans (QP.≤-reflexive (P.sym (QP.+-identityʳ 1ℚ))) (QP.+-monoʳ-≤ 1ℚ (QP.nonNegative⁻¹ 1ℚ))
+      ind-∨ true false = QP.≤-reflexive (P.sym (QP.+-identityʳ 1ℚ))
+      ind-∨ false b = QP.≤-reflexive (P.sym (QP.+-identityˡ (indicator b)))
+
+      zero-E : E w (λ _ → indicator false) ≡ 0ℚ
+      zero-E = E-const (uniform (List.length cs)) 0ℚ
+
+      all-rows-false : ∀ {m} (b : Fin m → Bool) → all-rows b ≡ false → Σ (Fin m) (λ r → b r ≡ false)
+      all-rows-false {suc m} b h with b zero in eq
+      ... | false = zero , eq
+      ... | true with all-rows-false (λ r → b (suc r)) h
+      ...   | r , e = suc r , e
+
+      does-false : ∀ {p} {A : Set p} (a? : Dec A) → does a? ≡ false → ¬ A
+      does-false (no ¬a) _ = ¬a
+
+      scaled : ∀ a → 0ℚ ≤ℚ ofℕ a ℚ.* ε
+      scaled a = QP.≤-trans (QP.≤-reflexive (P.sym (QP.*-zeroˡ ε)))
+        (QP.*-monoʳ-≤-nonNeg ε {{ℚ.nonNegative 0≤ε}} (Probability.Rational.ofℕ-nonneg a))
+        where import Probability.Rational
+
+      T→≡ : ∀ b → Data.Bool.Base.T b → b ≡ true
+      T→≡ true _ = P.refl
+
+      core : ∀ T inj → Pr w (λ i → nonzero T inj ∧ pass (λ c → top T inj (y c)) (λ r → top T inj (mk r)) (Γ i)) ≤ℚ ofℕ 1 ℚ.* ε
+      core T inj with nonzero T inj in nz
+      ... | false = QP.≤-trans (QP.≤-reflexive zero-E) (scaled 1)
+      ... | true with all-rows-false (λ c → does (top T inj (y c) FK.≟ 0#)) (not-true _ nz)
+        where
+        not-true : ∀ b → not b ≡ true → b ≡ false
+        not-true false _ = P.refl
+      ...   | j , dz = QP.≤-trans
+        (pass-bound (λ c → top T inj (y c)) (λ r → top T inj (mk r)) c₀ cs all j (does-false (_ FK.≟ 0#) dz) qη pos)
+        (QP.≤-reflexive (P.sym (QP.*-identityˡ ε)))
+
+      -- One subset.
+      one : ∀ v → Pr w (λ i → passV v (Γ i)) ≤ℚ ofℕ (if is v then 1 else 0) ℚ.* ε
+      one v with weight v NP.≟ suc (suc d)
+      ... | no ne = QP.≤-trans (QP.≤-reflexive zero-E) (scaled (if is v then 1 else 0))
+      ... | yes e = QP.≤-trans (core (fix e (support v)) (fix-injective e (support v) (support-injective v)))
+        (QP.≤-reflexive (P.cong (λ b → ofℕ (if b then 1 else 0) ℚ.* ε) (P.sym (T→≡ _ (NP.≡⇒≡ᵇ (weight v) (suc (suc d)) e)))))
+
+    -- Pr_Γ[some subset passes] ≤ (number of weight-(d + 2) vectors)·|K|^(−η).
+    union : ∀ vs → Pr w (λ i → List.any (λ v → passV v (Γ i)) vs) ≤ℚ ofℕ (FW.count is vs) ℚ.* ε
+    union List.[] = QP.≤-trans (QP.≤-reflexive zero-E) (QP.≤-reflexive (P.sym (QP.*-zeroˡ ε)))
+    union (v List.∷ vs) = QP.≤-trans (E-mono (nonneg (uniform (List.length cs))) (λ i → ind-∨ (passV v (Γ i)) (List.any (λ v → passV v (Γ i)) vs)))
+      (QP.≤-trans (QP.≤-reflexive (E-+ w (λ i → indicator (passV v (Γ i))) (λ i → indicator (List.any (λ v → passV v (Γ i)) vs)))) (QP.≤-trans (QP.+-mono-≤ (one v) (union vs))
+        (QP.≤-reflexive (P.trans (P.sym (QP.*-distribʳ-+ ε (ofℕ (if is v then 1 else 0)) (ofℕ (FW.count is vs))))
+          (P.cong (ℚ._* ε) (P.sym (ofℕ-+ (if is v then 1 else 0) (FW.count is vs))))))))
+
+    -- Pr_Γ[some (d + 2)-subset passes] ≤ C(N, d + 2)/|K|^η.
+    pass-union : Pr w (λ i → List.any (λ v → passV v (Γ i)) (vectors N)) ≤ℚ ofℕ (FW.choose N (suc (suc d))) ℚ.* ε
+    pass-union = QP.≤-trans (union (vectors N)) (QP.≤-reflexive (P.cong (λ n → ofℕ n ℚ.* ε) (FW.fixed-weight-count N (suc (suc d)))))

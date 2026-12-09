@@ -47,6 +47,10 @@ all-rows : ∀ {η} → (Fin η → Bool) → Bool
 all-rows {zero} b = true
 all-rows {suc η} b = b F.zero ∧ all-rows (λ r → b (F.suc r))
 
+-- All challenge matrices, rows as functions.
+rows : ∀ k η → List (Vec (Fin k → Carrier) η)
+rows k η = Finite.elements (vectors (Masks.finite k) η)
+
 module _ {k η : ℕ} (e : Fin k → Carrier) (offset : Fin η → Carrier) where
   open Hiding.Linear e using (L)
 
@@ -62,27 +66,23 @@ module _ {k η : ℕ} (e : Fin k → Carrier) (offset : Fin η → Carrier) wher
     ... | true = P.trans (NP.+-identityʳ _) (product-indicator (λ r → b (F.suc r)))
     ... | false = P.refl
 
-  -- The listed rows, all of them.
-  rows : List (Vec (Fin k → Carrier) η)
-  rows = Finite.elements (vectors (Masks.finite k) η)
-
-  count-pass : ∀ j (nz : ¬ e j ≈ 0#) → FW.count pass rows N.* q ^ η ≡ (q ^ k) ^ η
-  count-pass j nz = P.trans (P.cong (N._* q ^ η) (P.trans (FW.count-total pass rows)
+  count-pass : ∀ j (nz : ¬ e j ≈ 0#) → FW.count pass (rows k η) N.* q ^ η ≡ (q ^ k) ^ η
+  count-pass j nz = P.trans (P.cong (N._* q ^ η) (P.trans (FW.count-total pass (rows k η))
       (Finite.sum-cong (vectors (Masks.finite k) η) (λ Γ → P.sym (product-indicator (λ r → does ((offset r + L (lookup Γ r)) FK.≟ 0#)))))))
     (DR.Rows.rows-count e offset j nz)
 
-  pass-bound : ∀ c cs → c ∷ cs ≡ rows → ∀ j (nz : ¬ e j ≈ 0#) qη → q ^ η ≡ suc qη →
+  pass-bound : ∀ c cs → c ∷ cs ≡ rows k η → ∀ j (nz : ¬ e j ≈ 0#) qη → q ^ η ≡ suc qη →
     Pr (weights (uniform (length cs))) (λ i → pass (List.lookup (c ∷ cs) i)) ≤ inv′ qη
   pass-bound c cs all j nz qη pos = QP.≤-trans
-    (uniform-list-bound pass c cs {FW.count pass rows} (NP.≤-reflexive (P.cong (FW.count pass) all)))
-    (QP.≤-reflexive (inv-scale (length cs) qη (FW.count pass rows) total))
+    (uniform-list-bound pass c cs {FW.count pass (rows k η)} (NP.≤-reflexive (P.cong (FW.count pass) all)))
+    (QP.≤-reflexive (inv-scale (length cs) qη (FW.count pass (rows k η)) total))
     where
-    total : suc (length cs) ≡ suc qη N.* FW.count pass rows
+    total : suc (length cs) ≡ suc qη N.* FW.count pass (rows k η)
     total = begin
       suc (length cs)                ≡⟨ P.cong length all ⟩
-      length rows                    ≡⟨ vectors-size (Masks.finite k) η ⟩
+      length (rows k η)              ≡⟨ vectors-size (Masks.finite k) η ⟩
       Finite.size (Masks.finite k) ^ η ≡⟨ P.cong (_^ η) (Masks.size k) ⟩
       (q ^ k) ^ η                    ≡⟨ P.sym (count-pass j nz) ⟩
-      FW.count pass rows N.* q ^ η   ≡⟨ P.trans (NP.*-comm _ (q ^ η)) (P.cong (N._* FW.count pass rows) pos) ⟩
-      suc qη N.* FW.count pass rows ∎
+      FW.count pass (rows k η) N.* q ^ η   ≡⟨ P.trans (NP.*-comm _ (q ^ η)) (P.cong (N._* FW.count pass (rows k η)) pos) ⟩
+      suc qη N.* FW.count pass (rows k η) ∎
       where open P.≡-Reasoning
