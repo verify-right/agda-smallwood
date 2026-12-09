@@ -41,7 +41,7 @@ open import SmallWood.CBIP K ι ω ρ
 open CommutativeRing K
 open import Relation.Binary.Reasoning.Setoid setoid
 
-module _ {X : Set} {R : X → Vec A ω → Set ℓ} {sh : Shape} (ip : SCIP X R sh) where
+module _ {X : Set} {R : X → Vec A ω → Set ℓ} {sh : Shape} {m : ℕ} (ip : SCIP X R sh m) where
   private
     τ = total sh N.+ ρ
     Z = Witness ω τ
@@ -69,7 +69,7 @@ module _ {X : Set} {R : X → Vec A ω → Set ℓ} {sh : Shape} (ip : SCIP X R 
   queries [] tt = []
   queries ((f , y) ∷ cs) (v , t) = inj₁ (Form.on-w f , v) ∷ inj₂ ((Form.on-t f , Form.const f + v) , y) ∷ queries cs t
 
-  claim-split : Stage (Instance ω τ) Z (List Query)
+  claim-split : ∀ {m′} → Stage (Instance ω τ m′) Z (List Query)
   claim-split = record
     { spec = λ i → values (Instance.linear i)
     ; prover = λ i z → claims (proj₁ z) (Instance.linear i)
@@ -78,8 +78,8 @@ module _ {X : Set} {R : X → Vec A ω → Set ℓ} {sh : Shape} (ip : SCIP X R 
   module _ {R₁ R₂ : Set} (mpcs : Scheme (Vec A ω) R₁ Q₁ Carrier) (lcs : Scheme (Vec Carrier τ) R₂ Q₂ Carrier)
     (meaning₁ : ∀ w q → Scheme.answer mpcs w q ≡ dot (proj₁ q) (map ι w))
     (meaning₂ : ∀ t q → Scheme.answer lcs t q ≡ dot (proj₁ (proj₁ q)) t + proj₂ (proj₁ q))
-    (linearize : Stage (Instance ω τ) Z (Instance ω τ))
-    (linearize-complete : StageComplete (Satisfies ω τ) (LinearHolds ω τ) linearize) where
+    {m′ : ℕ} (linearize : Stage (Instance ω τ m) Z (Instance ω τ m′))
+    (linearize-complete : StageComplete (Satisfies ω τ) (LinearHolds ω τ {m′}) linearize) where
 
     private
       sc = pair mpcs lcs
@@ -92,7 +92,7 @@ module _ {X : Set} {R : X → Vec A ω → Set ℓ} {sh : Shape} (ip : SCIP X R 
       ... | no ne = Data.Empty.⊥-elim (ne h)
         where import Data.Empty
 
-    claim-complete : StageComplete (LinearHolds ω τ) Good claim-split
+    claim-complete : StageComplete (LinearHolds ω τ {m′}) Good (claim-split {m′})
     claim-complete i (w , t) holds tr r = go (Instance.linear i) holds tr r
       where
       go : ∀ cs → All (λ fv → apply ω τ (proj₁ fv) (w , t) ≈ proj₂ fv) cs → ∀ tr →
@@ -110,7 +110,7 @@ module _ {X : Set} {R : X → Vec A ω → Set ℓ} {sh : Shape} (ip : SCIP X R 
         where W = dot a (map ι w)
 
     compiler2 : Reduction X (Z × (R₁ × R₂)) Bool ⊤
-    compiler2 = commit-stage sc ▹ (carry (cbip ip) ▹ (carry linearize ▹ (carry claim-split ▹ prove sc (λ qs → qs) good)))
+    compiler2 = commit-stage sc ▹ (carry (cbip ip) ▹ (carry linearize ▹ (carry (claim-split {m′}) ▹ prove sc (λ qs → qs) good)))
 
     private
       Accept : Bool → ⊤ → Set
@@ -123,8 +123,8 @@ module _ {X : Set} {R : X → Vec A ω → Set ℓ} {sh : Shape} (ip : SCIP X R 
       compose-complete {R₂ = Linked (λ x z → R x (proj₁ z))} {R₃ = Accept} (commit-stage sc) _ (commit-complete sc (λ x z → R x (proj₁ z)))
         (compose-complete {R₂ = Linked (Satisfies ω τ)} {R₃ = Accept} (carry (cbip ip)) _
           (carry-complete {R = λ x z → R x (proj₁ z)} {R′ = Satisfies ω τ} (cbip ip) (Committed sc) (cbip-complete ip))
-          (compose-complete {R₂ = Linked (LinearHolds ω τ)} {R₃ = Accept} (carry linearize) _
-            (carry-complete {R = Satisfies ω τ} {R′ = LinearHolds ω τ} linearize (Committed sc) linearize-complete)
-            (compose-complete {R₂ = Linked Good} {R₃ = Accept} (carry claim-split) (prove sc (λ qs → qs) good)
-              (carry-complete {R = LinearHolds ω τ} {R′ = Good} claim-split (Committed sc) claim-complete)
+          (compose-complete {R₂ = Linked (LinearHolds ω τ {m′})} {R₃ = Accept} (carry linearize) _
+            (carry-complete {R = Satisfies ω τ} {R′ = LinearHolds ω τ {m′}} linearize (Committed sc) linearize-complete)
+            (compose-complete {R₂ = Linked Good} {R₃ = Accept} (carry (claim-split {m′})) (prove sc (λ qs → qs) good)
+              (carry-complete {R = LinearHolds ω τ {m′}} {R′ = Good} (claim-split {m′}) (Committed sc) claim-complete)
               (prove-complete sc (λ qs → qs) good))))

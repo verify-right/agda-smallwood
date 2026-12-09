@@ -21,6 +21,7 @@ module SmallWood.SVCS {ℓ} (K : CommutativeRing 0ℓ ℓ) {A : Set} (ι : A →
 open import Data.Vec.Base using (Vec; []; _∷_; _++_; map; replicate; zipWith)
 open import Data.List.Base using (List)
 open import Data.List.Relation.Unary.All using (All)
+import Data.Vec.Relation.Unary.All as VAll
 open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
 
 open CommutativeRing K
@@ -77,15 +78,16 @@ module _ (ω τ : ℕ) where
   apply : Form → Witness → Carrier
   apply (form a b c) (w , t) = dot a (map ι w) + dot b t + c
 
-  record Instance : Set where
+  -- An instance with m multiplication constraints.
+  record Instance (m : ℕ) : Set where
     field
       linear : List (Form × Carrier)
-      mult : List (Form × Form × Form)
+      mult : Vec (Form × Form × Form) m
 
-  Satisfies : Instance → Witness → Set ℓ
+  Satisfies : ∀ {m} → Instance m → Witness → Set ℓ
   Satisfies x z = All (λ fv → apply (proj₁ fv) z ≈ proj₂ fv) (Instance.linear x)
-                × All (λ fs → apply (proj₁ fs) z * apply (proj₁ (proj₂ fs)) z ≈ apply (proj₂ (proj₂ fs)) z) (Instance.mult x)
+                × VAll.All (λ fs → apply (proj₁ fs) z * apply (proj₁ (proj₂ fs)) z ≈ apply (proj₂ (proj₂ fs)) z) (Instance.mult x)
 
   -- Only the linear constraints hold (the output of linearization).
-  LinearHolds : Instance → Witness → Set ℓ
+  LinearHolds : ∀ {m} → Instance m → Witness → Set ℓ
   LinearHolds x z = All (λ fv → apply (proj₁ fv) z ≈ proj₂ fv) (Instance.linear x)

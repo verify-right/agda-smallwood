@@ -28,6 +28,9 @@ open import Data.List.Base using (List; []; _∷_)
 import Data.List.Base as List
 open import Data.List.Relation.Unary.All as All using (All)
 import Data.List.Relation.Unary.All.Properties as AllP
+import Data.Vec.Relation.Unary.All as VAll
+import Data.Vec.Relation.Unary.All.Properties as VAllP
+import Data.Vec.Base as Vec
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Relation.Binary.PropositionalEquality as P using (_≡_)
 open import SmallWood.Interaction
@@ -71,19 +74,19 @@ Affine ν = Vec Carrier ν × Carrier
 affine : ∀ {ν} → Affine ν → Vec Carrier ν → Carrier
 affine (α , α₀) m = dot α m + α₀
 
-record Checks (ν : ℕ) : Set where
+record Checks (ν m : ℕ) : Set where
   field
     evals : List (Vec Carrier ω × Carrier × Affine ν)
-    mults : List (Affine ν × Affine ν × Affine ν)
+    mults : Vec (Affine ν × Affine ν × Affine ν) m
 
-Holds : ∀ {ν} → Checks ν → Vec A ω → Vec Carrier ν → Set ℓ
+Holds : ∀ {ν m} → Checks ν m → Vec A ω → Vec Carrier ν → Set ℓ
 Holds ch w m = All (λ e → dot (proj₁ e) (map ι w) + proj₁ (proj₂ e) ≈ affine (proj₂ (proj₂ e)) m) (Checks.evals ch)
-             × All (λ f → affine (proj₁ f) m * affine (proj₁ (proj₂ f)) m ≈ affine (proj₂ (proj₂ f)) m) (Checks.mults ch)
+             × VAll.All (λ f → affine (proj₁ f) m * affine (proj₁ (proj₂ f)) m ≈ affine (proj₂ (proj₂ f)) m) (Checks.mults ch)
 
-record SCIP (X : Set) (R : X → Vec A ω → Set ℓ) (sh : Shape) : Set (Level.suc 0ℓ Level.⊔ ℓ) where
+record SCIP (X : Set) (R : X → Vec A ω → Set ℓ) (sh : Shape) (m : ℕ) : Set (Level.suc 0ℓ Level.⊔ ℓ) where
   field
     prover : X → Vec A ω → Strategy (rounds sh) ⊤
-    checks : X → Coins sh → Checks (total sh)
+    checks : X → Coins sh → Checks (total sh) m
     complete : ∀ x w → R x w → ∀ t → Run (rounds sh) (prover x w) t tt → Holds (checks x (coins sh t)) w (messages sh t)
 
 ------------------------------------------------------------------------
@@ -136,10 +139,10 @@ module _ {sh : Shape} where
   shifted : Vec Carrier ν → Affine ν → Form ω τ
   shifted m̄ (α , α₀) = form (replicate ω 0#) (map -_ α ++ replicate ρ 0#) (dot α m̄ + α₀)
 
-  instance′ : Checks ν → Vec Carrier ν → Instance ω τ
+  instance′ : ∀ {m} → Checks ν m → Vec Carrier ν → Instance ω τ m
   instance′ ch m̄ = record
     { linear = List.map (evaluation m̄) (Checks.evals ch)
-    ; mult = List.map (λ f → shifted m̄ (proj₁ f) , shifted m̄ (proj₁ (proj₂ f)) , shifted m̄ (proj₂ (proj₂ f))) (Checks.mults ch) }
+    ; mult = Vec.map (λ f → shifted m̄ (proj₁ f) , shifted m̄ (proj₁ (proj₂ f)) , shifted m̄ (proj₂ (proj₂ f))) (Checks.mults ch) }
 
   private
     -- ⟨b ++ 0, μ ++ r⟩ = ⟨b, μ⟩.
@@ -175,22 +178,22 @@ module _ {sh : Shape} where
       M = dot α m
       P = dot α μ
 
-  satisfies : ∀ ch w m μ r → Holds ch w m → Satisfies ω τ (instance′ ch (zipWith _+_ m μ)) (w , μ ++ r)
+  satisfies : ∀ {k} (ch : Checks ν k) w m μ r → Holds ch w m → Satisfies ω τ (instance′ ch (zipWith _+_ m μ)) (w , μ ++ r)
   satisfies ch w m μ r (evals , mults) =
       AllP.map⁺ (All.map (λ {e} h → evaluation-sound w μ r m e h) evals)
-    , AllP.map⁺ (All.map (λ {f} h → trans (*-cong (shifted-sound w μ r m (proj₁ f)) (shifted-sound w μ r m (proj₁ (proj₂ f))))
+    , VAllP.map⁺ (VAll.map (λ {f} h → trans (*-cong (shifted-sound w μ r m (proj₁ f)) (shifted-sound w μ r m (proj₁ (proj₂ f))))
                                            (trans h (sym (shifted-sound w μ r m (proj₂ (proj₂ f)))))) mults)
 
 ------------------------------------------------------------------------
 -- The CBIP stage.
 
-cbip : ∀ {X R sh} → SCIP X R sh → Stage X (Witness ω (total sh N.+ ρ)) (Instance ω (total sh N.+ ρ))
+cbip : ∀ {X R sh m} → SCIP X R sh m → Stage X (Witness ω (total sh N.+ ρ)) (Instance ω (total sh N.+ ρ) m)
 cbip {sh = sh} ip = record
   { spec = λ _ → rounds sh
   ; prover = λ x wt → mask sh (take (total sh) (proj₂ wt)) (SCIP.prover ip x (proj₁ wt))
   ; verify = λ x t → instance′ {sh = sh} (SCIP.checks ip x (coins sh t)) (messages sh t) }
 
-cbip-complete : ∀ {X R sh} (ip : SCIP X R sh) →
+cbip-complete : ∀ {X R sh m} (ip : SCIP X R sh m) →
   StageComplete (λ x wt → R x (proj₁ wt)) (λ i wt → Satisfies ω (total sh N.+ ρ) i wt) (cbip ip)
 cbip-complete {sh = sh} ip x (w , t) rel t̄ r
   with mask-Run sh (take (total sh) t) (SCIP.prover ip x w) t̄ r

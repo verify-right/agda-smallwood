@@ -17,6 +17,7 @@ open import Data.Bool.Base using (true)
 open import Data.Vec.Base using (Vec; []; _∷_)
 open import Data.List.Base using (List; []; _∷_)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
+import Data.Vec.Relation.Unary.All as VAll
 open import Data.Product.Base using (_×_; _,_; proj₁)
 open import Relation.Binary.PropositionalEquality as P using (_≡_)
 open import Algebra.Bundles using (CommutativeRing)
@@ -49,16 +50,16 @@ module Toy {ℓ} (R : CommutativeRing 0ℓ ℓ) where
       1# * a + (1# * b + 0#)         ≈⟨ sym (+-identityʳ _) ⟩
       (1# * a + (1# * b + 0#)) + 0# ∎
 
-  toy : SCIP Carrier Sums shape
+  toy : SCIP Carrier Sums shape 0
   toy = record
     { prover = λ x w → w , λ _ → tt
     ; checks = λ x _ → record
         { evals = (1# ∷ 0# ∷ [] , 0# , 1# ∷ 0# ∷ [] , 0#)
                 ∷ (0# ∷ 1# ∷ [] , 0# , 0# ∷ 1# ∷ [] , 0#)
                 ∷ (0# ∷ 0# ∷ [] , x , 1# ∷ 1# ∷ [] , 0#) ∷ []
-        ; mults = [] }
+        ; mults = Data.Vec.Base.[] }
     ; complete = λ { x (a ∷ b ∷ []) sum (.(a ∷ b ∷ []) , tt , tt) (P.refl , P.refl) →
-        (refl ∷ refl ∷ claim x a b sum ∷ []) , [] } }
+        (refl ∷ refl ∷ claim x a b sum ∷ []) , VAll.[] } }
 
 open Toy K
 open CommutativeRing K
