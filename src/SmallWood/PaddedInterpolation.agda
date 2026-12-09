@@ -14,6 +14,7 @@
 -- hiding); Feneuil–Provin–Rivain, ePrint 2026/2880, Appendix D.5; the same
 -- bijection is ePrint 2025/1015, Lemma 4.4. The section (interpolate
 -- R(u) = (a(u) − p(u))/Z(u)) is not needed: counting gives surjectivity.
+-- `Fewer` treats fewer openings than mask coefficients.
 open import Level using (0ℓ)
 open import Algebra.Bundles using (CommutativeRing)
 open import Probability.Finite using (Finite)
@@ -45,6 +46,10 @@ import Algebra.Properties.Group
 import SmallWood.MaskSpace
 import Probability.Finite
 import Data.Nat.Base
+import Probability.ListTotals
+import Probability.FixedWeight
+open import Data.Bool.Base using (if_then_else_)
+open import Relation.Nullary.Decidable using (does)
 
 open CommutativeRing F
 private
@@ -145,3 +150,49 @@ module Openings {k} (u : Fin (suc k) → Carrier) (distinct : Distinct (tabulate
   -- Every opening vector has exactly one mask.
   one-mask : ∀ y → Op.fibre y ≡ 1
   one-mask = Inj.bijective P.refl
+
+------------------------------------------------------------------------
+-- Fewer openings: |U| = r + 1 nodes and a mask of degree ≤ r + b.
+--
+-- Extend U by b further distinct nodes with Z ≠ 0 (this needs
+-- q ≥ |H| + r + b + 1). The full opening map is a bijection
+-- (`Openings.uniform-openings`), and the first r + 1 coordinates of a
+-- uniform vector are uniform with every prefix occurring q^b times
+-- (`Probability.Finite.sum-front`). Hence each opening vector on U has
+-- exactly q^b = q^(κ−|U|) masks, with κ = r + b + 1 the mask length
+-- (`fibre-size`). The count does not depend on the chosen extension.
+module Fewer {r b} (u : Fin (suc r Data.Nat.Base.+ b) → Carrier) (distinct : Distinct (tabulate u))
+  (base scale : Fin (suc r Data.Nat.Base.+ b) → Carrier) (scale-nonzero : ∀ j → ¬ scale j ≈ 0#) where
+
+  open import Data.Vec.Base as Vec using (Vec)
+  import Data.Vec.Properties as VecP
+  import Data.Vec.Relation.Binary.Pointwise.Inductive as PW
+  open Probability.Finite using (vectors; front; sum-front)
+  open Openings u distinct base scale scale-nonzero public using (opening)
+  private
+    module O = Openings u distinct base scale scale-nonzero
+    module M = SmallWood.MaskSpace.Masks F FF (suc r Data.Nat.Base.+ b)
+    module V = Finite (vectors FF (suc r))
+
+  -- The openings at U.
+  opening-U : Mask (r Data.Nat.Base.+ b) → Vec Carrier (suc r)
+  opening-U c = front FF (suc r) (Vec.tabulate (opening c))
+
+  private
+    front-cong : ∀ a {n} {v w : Vec Carrier (a Data.Nat.Base.+ n)} → PW.Pointwise _≈_ v w → PW.Pointwise _≈_ (front FF a v) (front FF a w)
+    front-cong zero e = PW.[]
+    front-cong (suc a) (x PW.∷ e) = x PW.∷ front-cong a e
+
+  -- Σ_R g(P(U)) = q^b · Σ_y g(y).
+  uniform-U : ∀ g → V.Respects g → Finite.sum M.finite (λ c → g (opening-U c)) ≡ FF.size Data.Nat.Base.^ b Data.Nat.Base.* V.sum g
+  uniform-U g resp = P.trans (O.uniform-openings (λ m → g (front FF (suc r) (Vec.tabulate m)))
+      (λ e → resp (front-cong (suc r) (PW.tabulate⁺ e))))
+    (P.trans (Probability.ListTotals.total-map _ Vec.lookup (Finite.elements (vectors FF (suc r Data.Nat.Base.+ b))))
+    (P.trans (Finite.sum-cong (vectors FF (suc r Data.Nat.Base.+ b)) (λ v → P.cong (λ w → g (front FF (suc r) w)) (VecP.tabulate∘lookup v)))
+      (sum-front FF (suc r) b g)))
+
+  -- Each opening vector on U has q^b masks.
+  fibre-size : ∀ y → Finite.sum M.finite (λ c → if does (V._≟_ y (opening-U c)) then 1 else 0) ≡ FF.size Data.Nat.Base.^ b
+  fibre-size y = P.trans (uniform-U (λ z → if does (V._≟_ y z) then 1 else 0) (λ {z} {z′} e → P.cong (λ t → if t then 1 else 0) (V.does-congʳ y e)))
+    (P.trans (P.cong (FF.size Data.Nat.Base.^ b Data.Nat.Base.*_) (P.trans (P.sym (Probability.FixedWeight.count-total _ (Finite.elements (vectors FF (suc r))))) (V.once y)))
+      (NP.*-identityʳ _))
