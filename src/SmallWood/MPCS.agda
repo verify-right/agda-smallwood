@@ -68,11 +68,11 @@ combined-eval : ∀ vl Ps x → eval (combined vl Ps) x ≈ sum (λ r → lookup
 combined-eval vl Ps x = trans (pad-eval (NP.m≤n+m dP s₀) (psum (λ r → scale (lookup vl r) (lookup Ps r))) x) (trans (psum-eval (λ r → scale (lookup vl r) (lookup Ps r)) x)
   (sum-cong-≋ (λ r → scale-eval (lookup vl r) (lookup Ps r) x)))
 
-module _ {RandD : Set} (decs : Scheme DecsData RandD Carrier Evaluations)
-  (decs-meaning : ∀ d e → Scheme.answer decs d e ≡ evaluations d e) where
+module _ {Pt : Set} (at : Pt → Carrier) {RandD : Set} (decs : Scheme DecsData RandD Pt Evaluations)
+  (decs-meaning : ∀ d e → Scheme.answer decs d e ≡ evaluations d (at e)) where
 
   private module D = Scheme decs
-  open LCS.Protocol decs decs-meaning using (rows; row-at; State)
+  open LCS.Protocol at decs decs-meaning using (rows; row-at; State)
 
   Rand : Set
   Rand = Matrix s′ × Poly dQ × RandD
@@ -82,18 +82,18 @@ module _ {RandD : Set} (decs : Scheme DecsData RandD Carrier Evaluations)
 
   spec : Stmt × D.Com → Spec
   spec _ = send Carrier λ _ → challenge Carrier λ _ → send (Poly dQ) λ _ →
-           challenge (List Carrier) λ _ → send (List (Evaluations × D.Proof)) λ _ → done
+           challenge (List Pt) λ _ → send (List (Evaluations × D.Proof)) λ _ → done
 
   prover : (y : Stmt × D.Com) → Matrix s × State → Strategy (spec y) ⊤
   prover ((vl , vr , v) , _) (_ , Ps , M , st) =
     weighted vr (eval M) , λ γ → addP M (scale γ (combined vl Ps)) , λ E → List.map (D.reveal st) E , tt
 
-  opened : Vec Carrier n → Carrier → Poly dQ → D.Com → Carrier → Evaluations × D.Proof → Bool
+  opened : Vec Carrier n → Carrier → Poly dQ → D.Com → Pt → Evaluations × D.Proof → Bool
   opened vl γ Q c e o =
     D.check c e (proj₁ o) (proj₂ o) ∧
-    does (eval Q e ≟ (proj₂ (proj₁ o) + γ * sum (λ r → lookup vl r * lookup (proj₁ (proj₁ o)) r)))
+    does (eval Q (at e) ≟ (proj₂ (proj₁ o) + γ * sum (λ r → lookup vl r * lookup (proj₁ (proj₁ o)) r)))
 
-  openings : Vec Carrier n → Carrier → Poly dQ → D.Com → List Carrier → List (Evaluations × D.Proof) → Bool
+  openings : Vec Carrier n → Carrier → Poly dQ → D.Com → List Pt → List (Evaluations × D.Proof) → Bool
   openings vl γ Q c List.[] List.[] = true
   openings vl γ Q c (e List.∷ E) (o List.∷ os) = opened vl γ Q c e o ∧ openings vl γ Q c E os
   openings vl γ Q c _ _ = false
@@ -148,13 +148,14 @@ module _ {RandD : Set} (decs : Scheme DecsData RandD Carrier Evaluations)
     f : Carrier → Carrier → Evaluations → Carrier
     f γ e o = proj₂ o + γ * sum (λ r → lookup vl r * lookup (proj₁ o) r)
 
-    value : ∀ e → proj₁ (D.reveal (proj₂ cm) e) ≡ evaluations (Ps , M) e
+    value : ∀ e → proj₁ (D.reveal (proj₂ cm) e) ≡ evaluations (Ps , M) (at e)
     value e = P.trans (D.reveal-answer (Ps , M) ρ e) (decs-meaning (Ps , M) e)
 
-    core : ∀ γ e → eval (addP M (scale γ (combined vl Ps))) e ≈ f γ e (proj₁ (D.reveal (proj₂ cm) e))
-    core γ e = trans (add-eval M (scale γ (combined vl Ps)) e) (trans (+-cong refl (trans (scale-eval γ (combined vl Ps) e) (*-cong refl (trans (combined-eval vl Ps e)
-      (sum-cong-≋ (λ r → *-cong refl (reflexive (P.sym (VecP.lookup-map r (λ p → eval p e) Ps)))))))))
-      (sym (reflexive (P.cong (f γ e) (value e)))))
+    core : ∀ γ e → eval (addP M (scale γ (combined vl Ps))) (at e) ≈ f γ (at e) (proj₁ (D.reveal (proj₂ cm) e))
+    core γ e = trans (add-eval M (scale γ (combined vl Ps)) x) (trans (+-cong refl (trans (scale-eval γ (combined vl Ps) x) (*-cong refl (trans (combined-eval vl Ps x)
+      (sum-cong-≋ (λ r → *-cong refl (reflexive (P.sym (VecP.lookup-map r (λ p → eval p x) Ps)))))))))
+      (sym (reflexive (P.cong (f γ x) (value e)))))
+      where x = at e
 
     opens : ∀ γ E → openings vl γ (addP M (scale γ (combined vl Ps))) (proj₁ cm) E (List.map (D.reveal (proj₂ cm)) E) ≡ true
     opens γ List.[] = P.refl

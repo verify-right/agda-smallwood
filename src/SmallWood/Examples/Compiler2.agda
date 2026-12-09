@@ -44,7 +44,7 @@ decs : Scheme DecsData ⊤ Carrier Evaluations
 decs = revealing (ProdP.≡-dec (VecP.≡-dec NP._≟_) NP._≟_) evaluations
 
 pipeline = compiler2-smallwood sumcheck (rows 1 1) (rows-inner 1 1) (λ _ → F.zero , F.zero) ranked P.refl
-  decs (λ _ _ → P.refl) decs (λ _ _ → P.refl) (linear-only {4}) (linear-only-on sumcheck (λ a → RankLeOne (rows 1 1 a)))
+  id decs (λ _ _ → P.refl) id decs (λ _ _ → P.refl) (linear-only {4}) (linear-only-on sumcheck (λ a → RankLeOne (rows 1 1 a)))
 
 private
   M : Poly 3

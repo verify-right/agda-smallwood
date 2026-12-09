@@ -63,10 +63,10 @@ module _ {X : Set} {R : X → Vec A ω → Set ℓ} {sh : Shape} {m : ℕ} (ip :
   (ranked : ∀ x cs → All (λ e → RankLeOne (lay (proj₁ e))) (Checks.evals (SCIP.checks ip x cs)))
   -- Layout of t for the LCS.
   (fits : total sh N.+ ρ ≡ n₂ N.* suc s₂)
-  {RandD₁ : Set} (decs₁ : Scheme L₁.DecsData RandD₁ Carrier L₁.Evaluations)
-  (meaning₁ : ∀ d e → Scheme.answer decs₁ d e ≡ L₁.evaluations d e)
-  {RandD₂ : Set} (decs₂ : Scheme L₂.DecsData RandD₂ Carrier L₂.Evaluations)
-  (meaning₂ : ∀ d e → Scheme.answer decs₂ d e ≡ L₂.evaluations d e)
+  {Pt₁ : Set} (at₁ : Pt₁ → Carrier) {RandD₁ : Set} (decs₁ : Scheme L₁.DecsData RandD₁ Pt₁ L₁.Evaluations)
+  (meaning₁ : ∀ d e → Scheme.answer decs₁ d e ≡ L₁.evaluations d (at₁ e))
+  {Pt₂ : Set} (at₂ : Pt₂ → Carrier) {RandD₂ : Set} (decs₂ : Scheme L₂.DecsData RandD₂ Pt₂ L₂.Evaluations)
+  (meaning₂ : ∀ d e → Scheme.answer decs₂ d e ≡ L₂.evaluations d (at₂ e))
   {m′ : ℕ} (linearize : Stage (Instance ω (total sh N.+ ρ) m) (Witness ω (total sh N.+ ρ)) (Instance ω (total sh N.+ ρ) m′))
   (linearize-complete : StageComplete (λ i z → Satisfies ω (total sh N.+ ρ) i z × OnW ip (λ a → RankLeOne (lay a)) i)
                                       (λ i z → LinearHolds ω (total sh N.+ ρ) {m′} i z × OnW ip (λ a → RankLeOne (lay a)) i) linearize) where
@@ -81,8 +81,8 @@ module _ {X : Set} {R : X → Vec A ω → Set ℓ} {sh : Shape} {m : ℕ} (ip :
   stmt₁ (a , v) = let r₀ = proj₁ (piv (lay a)) ; j₀ = proj₂ (piv (lay a))
                   in column (lay a) j₀ , lookup (lay a) r₀ , entry (lay a) r₀ j₀ * v
 
-  cp₁ : CommitProve (Vec A ω) (M.Rand decs₁ meaning₁) (List (Q₁ ip)) ℓ
-  cp₁ = reindex (λ w → lay (map ι w)) (List.map stmt₁) (allCP (M.mpcs decs₁ meaning₁))
+  cp₁ : CommitProve (Vec A ω) (M.Rand at₁ decs₁ meaning₁) (List (Q₁ ip)) ℓ
+  cp₁ = reindex (λ w → lay (map ι w)) (List.map stmt₁) (allCP (M.mpcs at₁ decs₁ meaning₁))
 
   rel₁ : ∀ {qs w} → Holds₁ ip qs w → All (λ q → Pw (proj₁ q)) qs → CommitProve.Rel cp₁ qs w
   rel₁ {w = w} hs ps = AllP.map⁺ (go hs ps)
@@ -102,8 +102,8 @@ module _ {X : Set} {R : X → Vec A ω → Set ℓ} {sh : Shape} {m : ℕ} (ip :
   stmt₂ : Q₂ ip → L₂.Matrix (suc s₂) × Carrier
   stmt₂ ((b , c) , y) = chunks n₂ (suc s₂) (flat b) , y - c
 
-  cp₂ : CommitProve (Vec Carrier τ) (L₂.Rand decs₂ meaning₂) (List (Q₂ ip)) ℓ
-  cp₂ = reindex (λ t → chunks n₂ (suc s₂) (flat t)) (List.map stmt₂) (L₂.lcs decs₂ meaning₂)
+  cp₂ : CommitProve (Vec Carrier τ) (L₂.Rand at₂ decs₂ meaning₂) (List (Q₂ ip)) ℓ
+  cp₂ = reindex (λ t → chunks n₂ (suc s₂) (flat t)) (List.map stmt₂) (L₂.lcs at₂ decs₂ meaning₂)
 
   rel₂ : ∀ {qs t} → Holds₂ ip qs t → CommitProve.Rel cp₂ qs t
   rel₂ {t = t} hs = AllP.map⁺ (All.map (λ {q} h → one q h) hs)
@@ -116,5 +116,5 @@ module _ {X : Set} {R : X → Vec A ω → Set ℓ} {sh : Shape} {m : ℕ} (ip :
       y - c ∎
       where I = inner (chunks n₂ (suc s₂) (flat b)) (chunks n₂ (suc s₂) (flat t))
 
-  open On ip Pw ranked {m′} linearize linearize-complete {M.Rand decs₁ meaning₁} {L₂.Rand decs₂ meaning₂} {ℓ} {ℓ} cp₁ cp₂ rel₁ rel₂ public
+  open On ip Pw ranked {m′} linearize linearize-complete {M.Rand at₁ decs₁ meaning₁} {L₂.Rand at₂ decs₂ meaning₂} {ℓ} {ℓ} cp₁ cp₂ rel₁ rel₂ public
     using () renaming (compiler2-on to compiler2-smallwood; compiler2-on-complete to compiler2-smallwood-complete)

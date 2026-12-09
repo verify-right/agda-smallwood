@@ -94,17 +94,17 @@ module _ (τ : ℕ) (fits : ω N.+ τ ≡ n N.* s) where
 
 module _ {X : Set} {R : X → Vec A ω → Set ℓ} {sh : Shape} {m : ℕ} (ip : SCIP X R sh m)
   (fits : ω N.+ (total sh N.+ ρ) ≡ n N.* s)
-  {RandD : Set} (decs : Scheme DecsData RandD Carrier Evaluations)
-  (decs-meaning : ∀ d e → Scheme.answer decs d e ≡ evaluations d e)
+  {Pt : Set} (at : Pt → Carrier) {RandD : Set} (decs : Scheme DecsData RandD Pt Evaluations)
+  (decs-meaning : ∀ d e → Scheme.answer decs d e ≡ evaluations d (at e))
   {m′ : ℕ} (linearize : Stage (Instance ω (total sh N.+ ρ) m) (Witness ω (total sh N.+ ρ)) (Instance ω (total sh N.+ ρ) m′))
   (linearize-complete : StageComplete (Satisfies ω (total sh N.+ ρ)) (LinearHolds ω (total sh N.+ ρ) {m′}) linearize) where
 
   private τ = total sh N.+ ρ
 
-  lcs-on-witness : CommitProve (Witness ω τ) (Rand decs decs-meaning) (Instance ω τ m′) ℓ
-  lcs-on-witness = reindex (layout τ fits) (statement τ fits) (lcs decs decs-meaning)
+  lcs-on-witness : CommitProve (Witness ω τ) (Rand at decs decs-meaning) (Instance ω τ m′) ℓ
+  lcs-on-witness = reindex (layout τ fits) (statement τ fits) (lcs at decs decs-meaning)
 
-  compiler1-lcs : Reduction X (Witness ω τ × Rand decs decs-meaning) Bool ⊤
+  compiler1-lcs : Reduction X (Witness ω τ × Rand at decs decs-meaning) Bool ⊤
   compiler1-lcs = compiler1-cp ip linearize linearize-complete lcs-on-witness (λ {i} {z} → holds τ fits {m′} {i} {z})
 
   compiler1-lcs-complete : Complete (λ x zρ → R x (proj₁ (proj₁ zρ))) (λ b _ → b ≡ true) compiler1-lcs

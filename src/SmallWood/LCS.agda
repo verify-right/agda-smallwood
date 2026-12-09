@@ -141,8 +141,10 @@ private
 project : Poly dQ → Poly dQ
 project M′ = addP M′ (scale (- onΩ (eval M′)) first-basis)
 
-module Protocol {RandD : Set} (decs : Scheme DecsData RandD Carrier Evaluations)
-  (decs-meaning : ∀ d e → Scheme.answer decs d e ≡ evaluations d e) where
+-- The DECS is queried at points of type Pt, located in K by `at`
+-- (e.g. indices into the evaluation domain).
+module Protocol {Pt : Set} (at : Pt → Carrier) {RandD : Set} (decs : Scheme DecsData RandD Pt Evaluations)
+  (decs-meaning : ∀ d e → Scheme.answer decs d e ≡ evaluations d (at e)) where
 
   private module D = Scheme decs
 
@@ -165,19 +167,19 @@ module Protocol {RandD : Set} (decs : Scheme DecsData RandD Carrier Evaluations)
   spec : Stmt × D.Com → Spec
   spec (cs , _) =
     challenge (Vec Carrier (length cs)) λ _ → send (Poly dQ) λ _ →
-    challenge (List Carrier) λ _ → send (List (Evaluations × D.Proof)) λ _ → done
+    challenge (List Pt) λ _ → send (List (Evaluations × D.Proof)) λ _ → done
 
   prover : (y : Stmt × D.Com) → Matrix s × State → Strategy (spec y) ⊤
   prover (cs , _) (_ , Ps , M , st) =
     λ γ → batched (fromList cs) γ M Ps , λ E → List.map (D.reveal st) E , tt
 
   -- V's check at one opened point.
-  opened : ∀ {m} → Vec (Matrix s × Carrier) m → Vec Carrier m → Poly dQ → D.Com → Carrier → Evaluations × D.Proof → Bool
+  opened : ∀ {m} → Vec (Matrix s × Carrier) m → Vec Carrier m → Poly dQ → D.Com → Pt → Evaluations × D.Proof → Bool
   opened cs γ Q c e o =
     D.check c e (proj₁ o) (proj₂ o) ∧
-    does (eval Q e ≟ (proj₂ (proj₁ o) + sum (λ i → lookup γ i * paired-at (proj₁ (lookup cs i)) (proj₁ (proj₁ o)) e)))
+    does (eval Q (at e) ≟ (proj₂ (proj₁ o) + sum (λ i → lookup γ i * paired-at (proj₁ (lookup cs i)) (proj₁ (proj₁ o)) (at e))))
 
-  openings : ∀ {m} → Vec (Matrix s × Carrier) m → Vec Carrier m → Poly dQ → D.Com → List Carrier → List (Evaluations × D.Proof) → Bool
+  openings : ∀ {m} → Vec (Matrix s × Carrier) m → Vec Carrier m → Poly dQ → D.Com → List Pt → List (Evaluations × D.Proof) → Bool
   openings cs γ Q c List.[] List.[] = true
   openings cs γ Q c (e List.∷ E) (o List.∷ os) = opened cs γ Q c e o ∧ openings cs γ Q c E os
   openings cs γ Q c _ _ = false
@@ -294,17 +296,19 @@ module Protocol {RandD : Set} (decs : Scheme DecsData RandD Carrier Evaluations)
     f : ∀ {m} → Vec (Matrix s × Carrier) m → Vec Carrier m → Carrier → Evaluations → Carrier
     f ds γ e v = proj₂ v + sum (λ i → lookup γ i * paired-at (proj₁ (lookup ds i)) (proj₁ v) e)
 
-    value : ∀ e → proj₁ (D.reveal (proj₂ cm) e) ≡ evaluations (Ps , M) e
+    value : ∀ e → proj₁ (D.reveal (proj₂ cm) e) ≡ evaluations (Ps , M) (at e)
     value e = P.trans (D.reveal-answer (Ps , M) ρ e) (decs-meaning (Ps , M) e)
 
-    core : ∀ γ e → eval (batched (fromList cs) γ M Ps) e ≈ f (fromList cs) γ e (proj₁ (D.reveal (proj₂ cm) e))
-    core γ e = trans (batched-eval (fromList cs) γ M Ps e) (trans (+-cong refl (sum-cong-≋ term))
-      (sym (reflexive (P.cong (f (fromList cs) γ e) (value e)))))
+    core-at : ∀ γ x → eval (batched (fromList cs) γ M Ps) x ≈ f (fromList cs) γ x (evaluations (Ps , M) x)
+    core-at γ e = trans (batched-eval (fromList cs) γ M Ps e) (+-cong refl (sum-cong-≋ term))
       where
       at-e : ∀ A → eval (paired A Ps) e ≈ paired-at A (Data.Vec.Base.map (λ p → eval p e) Ps) e
       at-e A = trans (paired-eval A Ps e) (sum-cong-≋ (λ r → *-cong refl (reflexive (P.sym (VecP.lookup-map r (λ p → eval p e) Ps)))))
         where import Data.Vec.Base
       term = λ i → *-cong refl (at-e (proj₁ (lookup (fromList cs) i)))
+
+    core : ∀ γ e → eval (batched (fromList cs) γ M Ps) (at e) ≈ f (fromList cs) γ (at e) (proj₁ (D.reveal (proj₂ cm) e))
+    core γ e = trans (core-at γ (at e)) (sym (reflexive (P.cong (f (fromList cs) γ (at e)) (value e))))
 
     opens : ∀ γ E → openings (fromList cs) γ (batched (fromList cs) γ M Ps) (proj₁ cm) E (List.map (D.reveal (proj₂ cm)) E) ≡ true
     opens γ List.[] = P.refl

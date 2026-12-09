@@ -56,7 +56,7 @@ open import SmallWood.Compiler1LCS K (Finite._≟_ residues) {Carrier} id 2 2 3 
 decs : Scheme DecsData ⊤ Carrier Evaluations
 decs = revealing (ProdP.≡-dec (VecP.≡-dec NP._≟_) NP._≟_) evaluations
 
-pipeline = compiler1-lcs product P.refl decs (λ _ _ → P.refl) (linearize masks extra) (complete masks extra)
+pipeline = compiler1-lcs product P.refl id decs (λ _ _ → P.refl) (linearize masks extra) (complete masks extra)
 
 private
   verdict =
