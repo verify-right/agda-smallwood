@@ -84,28 +84,7 @@ private
   ι-sum {zero} a = ι-0
   ι-sum {suc n} a = K.trans (ι-+ _ _) (K.+-cong K.refl (ι-sum (a ∘ Fin.suc)))
 
-------------------------------------------------------------------------
--- Masks: the group F^k under pointwise addition, finite.
-
-module Masks (k : ℕ) where
-  group = Algebra.Construct.Pointwise.group (Fin k) F.+-group
-  open import Algebra.Bundles using (Group)
-  module G = Group group
-
-  finite : Finite G.setoid
-  finite = transport (vectors FF k) decide lookup tabulate to from
-    where
-    decide : ∀ m m′ → Dec (∀ j → m j F.≈ m′ j)
-    decide m m′ = map′ PW.tabulate⁻ PW.tabulate⁺ (PW.decidable FF._≟_ (tabulate m) (tabulate m′))
-
-    to : ∀ {v m} → (∀ j → m j F.≈ lookup v j) → PW.Pointwise F._≈_ (tabulate m) v
-    to {v} e = P.subst (PW.Pointwise F._≈_ _) (VecP.tabulate∘lookup v) (PW.tabulate⁺ e)
-
-    from : ∀ {v m} → PW.Pointwise F._≈_ (tabulate m) v → ∀ j → m j F.≈ lookup v j
-    from {v} e = PW.tabulate⁻ (P.subst (PW.Pointwise F._≈_ _) (P.sym (VecP.tabulate∘lookup v)) e)
-
-  size : Finite.size finite ≡ FF.size ^ k
-  size = P.trans (ListP.length-map lookup (Finite.elements (vectors FF k))) (vectors-size FF k)
+open import SmallWood.MaskSpace F FF public using (module Masks)
 
 ------------------------------------------------------------------------
 -- Bases of K over F.
