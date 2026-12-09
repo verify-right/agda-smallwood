@@ -37,40 +37,17 @@ open import SmallWood.Commitment using (Scheme; CommitProve; reindex)
 open import SmallWood.SVCS K ι
 open import SmallWood.CBIP K ι ω ρ using (Shape; SCIP; total)
 open import SmallWood.Compiler1 K _≟_ ι ω ρ using (compiler1-cp; compiler1-cp-complete)
-open import SmallWood.LCS K _≟_ n s₀ s′ Ω Ω′ units units-Ω using (s; Matrix; inner; Stmt; Rel; DecsData; Evaluations; evaluations; Rand; lcs)
+open import SmallWood.LCS K _≟_ n s₀ s′ Ω Ω′ units units-Ω using (s; Matrix; Stmt; Rel; DecsData; Evaluations; evaluations; Rand; lcs)
 
 open CommutativeRing K
-open import Relation.Binary.Reasoning.Setoid setoid
-open import Algebra.Properties.CommutativeMonoid.Sum +-commutativeMonoid using (sum)
-
-------------------------------------------------------------------------
--- Laying a vector out as rows.
+open import SmallWood.RankOne K using (inner)
+open import SmallWood.Layout K ι using (inner-chunks; dot-subst) renaming (chunks to chunks′)
 
 chunks : ∀ k → Vec Carrier (k N.* s) → Vec (Vec Carrier s) k
-chunks N.zero _ = []
-chunks (suc k) v = take s v ∷ chunks k (drop s v)
+chunks k = chunks′ k s
 
-private
-  dot-sum : ∀ {m} (u v : Vec Carrier m) → sum (λ j → lookup u j * lookup v j) ≈ dot u v
-  dot-sum [] [] = refl
-  dot-sum (a ∷ u) (b ∷ v) = +-cong refl (dot-sum u v)
-
--- ⟨chunks a, chunks x⟩ = ⟨a, x⟩.
-inner-chunks : ∀ k (a x : Vec Carrier (k N.* s)) →
-  sum (λ r → sum (λ j → lookup (lookup (chunks k a) r) j * lookup (lookup (chunks k x) r) j)) ≈ dot a x
-inner-chunks N.zero [] [] = refl
-inner-chunks (suc k) a x = begin
-  sum (λ j → lookup (take s a) j * lookup (take s x) j) + _
-    ≈⟨ +-cong (dot-sum (take s a) (take s x)) (inner-chunks k (drop s a) (drop s x)) ⟩
-  dot (take s a) (take s x) + dot (drop s a) (drop s x)
-    ≈⟨ sym (dot-++ (take s a) (drop s a) (take s x) (drop s x)) ⟩
-  dot (take s a ++ drop s a) (take s x ++ drop s x)
-    ≡⟨ P.cong₂ dot (VecP.take++drop≡id s a) (VecP.take++drop≡id s x) ⟩
-  dot a x ∎
-
-private
-  dot-subst : ∀ {p q} (e : p ≡ q) (a x : Vec Carrier p) → dot (P.subst (Vec Carrier) e a) (P.subst (Vec Carrier) e x) ≡ dot a x
-  dot-subst P.refl a x = P.refl
+open import Relation.Binary.Reasoning.Setoid setoid
+open import Algebra.Properties.CommutativeMonoid.Sum +-commutativeMonoid using (sum)
 
 ------------------------------------------------------------------------
 -- The witness layout and the constraint translation.
@@ -90,7 +67,7 @@ module _ (τ : ℕ) (fits : ω N.+ τ ≡ n N.* s) where
   form-inner : ∀ f z → inner (form-matrix f) (layout z) + Form.const f ≈ apply ω τ f z
   form-inner (form a b c) (w , t) = +-cong (begin
     inner (chunks n (flat (a ++ b))) (chunks n (flat (map ι w ++ t)))
-      ≈⟨ inner-chunks n (flat (a ++ b)) (flat (map ι w ++ t)) ⟩
+      ≈⟨ inner-chunks n s (flat (a ++ b)) (flat (map ι w ++ t)) ⟩
     dot (flat (a ++ b)) (flat (map ι w ++ t))
       ≡⟨ dot-subst fits (a ++ b) (map ι w ++ t) ⟩
     dot (a ++ b) (map ι w ++ t)

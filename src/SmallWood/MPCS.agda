@@ -41,6 +41,7 @@ import SmallWood.LCS K _≟_ n s₀ s′ Ω Ω′ units units-Ω as LCS
 open LCS using (s; dP; dQ; Matrix; psum; psum-eval; DecsData; Evaluations; evaluations)
 
 open CommutativeRing K
+open import SmallWood.RankOne K using (rank-one)
 open import Relation.Binary.Reasoning.Setoid setoid
 open import Algebra.Properties.CommutativeMonoid.Sum +-commutativeMonoid using (sum; sum-cong-≋; ∑-distrib-+; ∑-comm)
 open import Algebra.Properties.Semiring.Sum semiring using (*-distribˡ-sum)
@@ -51,9 +52,6 @@ open import Polynomial.DenseLaws K using (add-eval; scale-eval)
 Stmt : Set
 Stmt = Vec Carrier n × Vec Carrier s × Carrier
 
--- ⟨v_l ⊗ v_r, W⟩.
-rank-one : Vec Carrier n → Vec Carrier s → Matrix s → Carrier
-rank-one vl vr W = sum (λ j → lookup vr j * sum (λ r → lookup vl r * lookup (lookup W r) j))
 
 Rel : Stmt → Matrix s → Set ℓ
 Rel (vl , vr , v) W = rank-one vl vr W ≈ v

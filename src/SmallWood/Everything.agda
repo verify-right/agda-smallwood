@@ -38,6 +38,8 @@ import SmallWood.SumcheckVerifier
 import SmallWood.LCS
 import SmallWood.MPCS
 import SmallWood.Conjunction
+import SmallWood.RankOne
+import SmallWood.Layout
 import SmallWood.Compiler1
 import SmallWood.Compiler1LCS
 import SmallWood.Compiler2

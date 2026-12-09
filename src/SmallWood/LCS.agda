@@ -51,6 +51,7 @@ open import SmallWood.Interaction
 open import SmallWood.Commitment using (Scheme; CommitProve; Opens)
 
 open CommutativeRing K
+open import SmallWood.RankOne K using (inner)
 open import Relation.Binary.Reasoning.Setoid setoid
 open import Algebra.Properties.CommutativeMonoid.Sum +-commutativeMonoid using (sum; sum-cong-≋; ∑-distrib-+; ∑-comm)
 open import Algebra.Properties.Monoid.Sum +-monoid using (sum-replicate-zero)
@@ -76,9 +77,6 @@ Matrix k = Vec (Vec Carrier k) n
 onΩ : (Carrier → Carrier) → Carrier
 onΩ f = sum (λ j → f (lookup Ω j))
 
--- ⟨A, W⟩ = Σᵣ Σⱼ A[r][j]·W[r][j].
-inner : Matrix s → Matrix s → Carrier
-inner A W = sum (λ r → sum (λ j → lookup (lookup A r) j * lookup (lookup W r) j))
 
 Stmt : Set
 Stmt = List (Matrix s × Carrier)
