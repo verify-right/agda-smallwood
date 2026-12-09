@@ -143,7 +143,7 @@ private
 project : Poly dQ → Poly dQ
 project M′ = addP M′ (scale (- onΩ (eval M′)) first-basis)
 
-module _ {RandD : Set} (decs : Scheme DecsData RandD Carrier Evaluations)
+module Protocol {RandD : Set} (decs : Scheme DecsData RandD Carrier Evaluations)
   (decs-meaning : ∀ d e → Scheme.answer decs d e ≡ evaluations d e) where
 
   private module D = Scheme decs
@@ -319,3 +319,5 @@ module _ {RandD : Set} (decs : Scheme DecsData RandD Carrier Evaluations)
 
   lcs : CommitProve (Matrix s) Rand Stmt ℓ
   lcs = record { commit = commit ; Rel = Rel ; prove = prove ; prove-complete = prove-complete }
+
+open Protocol public
