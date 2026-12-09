@@ -37,6 +37,7 @@ import SmallWood.Sumcheck
 import SmallWood.SumcheckVerifier
 import SmallWood.LCS
 import SmallWood.Compiler1
+import SmallWood.Compiler1LCS
 import SmallWood.Compiler2
 import SmallWood.Examples.Compiler1
 import SmallWood.Examples.Linearization

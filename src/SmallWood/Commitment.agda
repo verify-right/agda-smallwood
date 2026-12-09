@@ -130,6 +130,19 @@ record CommitProve (Data Rand Stmt : Set) (r : Level) : Set (Level.suc (r Level.
     prove-complete : Complete (λ yc ds → Rel (proj₁ yc) (proj₁ ds) × Opens commit (proj₂ yc) (proj₁ ds) (proj₂ ds))
                               (λ b _ → b ≡ true) prove
 
+-- Pull a system back along a data map f and a statement map g: commit to
+-- f(d) and prove g(y).
+reindex : ∀ {D D′ Rand S S′ : Set} {r} → (D′ → D) → (S′ → S) → CommitProve D Rand S r → CommitProve D′ Rand S′ r
+reindex f g cp = record
+  { commit = λ d ρ → commit (f d) ρ
+  ; Rel = λ y d → Rel (g y) (f d)
+  ; prove = record
+      { spec = λ yc → Reduction.spec prove (g (proj₁ yc) , proj₂ yc)
+      ; prover = λ yc ds → Reduction.prover prove (g (proj₁ yc) , proj₂ yc) (f (proj₁ ds) , proj₂ ds)
+      ; verify = λ yc t → Reduction.verify prove (g (proj₁ yc) , proj₂ yc) t }
+  ; prove-complete = λ yc ds h t w r → prove-complete (g (proj₁ yc) , proj₂ yc) (f (proj₁ ds) , proj₂ ds) h t w r }
+  where open CommitProve cp
+
 ------------------------------------------------------------------------
 -- Schemes as commit-and-prove systems.
 
