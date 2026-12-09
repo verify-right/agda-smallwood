@@ -28,6 +28,7 @@ import SmallWood.Examples.Batching
 import SmallWood.Transcript
 import SmallWood.Examples.Transcript
 import SmallWood.Interaction
+import SmallWood.Semantics
 import SmallWood.Commitment
 import SmallWood.SVCS
 import SmallWood.CBIP

@@ -64,3 +64,23 @@ accepts-blind = P.refl
 
 sumcheck-accepts : verify operations (oracle w) 2 0 (pairs 2 (messages (shape 2) honest-run)) (challenges 2 (coins (shape 2) honest-run)) ≡ true
 sumcheck-accepts = P.refl
+
+------------------------------------------------------------------------
+-- Counting semantics: over all 25 challenge pairs r ∈ F₅², Compiler 1
+-- with the blind scheme accepts every run (`SmallWood.Semantics`).
+
+open import SmallWood.Semantics using (Enum; weigh; mass; [_])
+open import Data.List.Base using (List; _∷_; [])
+
+F5s : List Carrier
+F5s = 0 ∷ 1 ∷ 2 ∷ 3 ∷ 4 ∷ []
+
+private
+  blind-run = compiler1 sumcheck blind-lcs (λ _ _ → P.refl) linear-only linear-only-complete
+
+  enum : Enum (Reduction.spec blind-run 0)
+  enum = λ _ → λ _ → F5s , λ _ → λ _ → F5s , λ _ → λ _ → λ _ → λ _ → tt
+
+accepted-25 : weigh (Reduction.spec blind-run 0) (Reduction.prover blind-run 0 ((w , 1 ∷ 2 ∷ 3 ∷ 4 ∷ []) , tt)) enum
+                (λ t _ → [ Reduction.verify blind-run 0 t ]) ≡ 25
+accepted-25 = P.refl
