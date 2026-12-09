@@ -9,12 +9,14 @@
 -- transcript t and every prover state a, the second stage (with fresh
 -- randomness) is ε₂-simulated by a simulator that sees only t, then the
 -- composition is (ε₁ + ε₂)-simulated by running the simulators in
--- sequence. The second stage's error is controlled conditionally on the
+-- sequence. `simulate-by-⊕` allows the second error δ(t) to depend on the
+-- public first-stage transcript; the total error is
+-- ε₁ + E_real[δ(t)], the expectation over the real first stage. The second stage's error is controlled conditionally on the
 -- shared state: the hypothesis quantifies over every state a reachable by
 -- the first stage, and the simulator may depend on the public t only.
 -- The proof is the hybrid argument: the bind law `expect-⊕`, exchange of
 -- the stage-2 randomness with the stage-1 challenges (`expect-E`), and
--- averaging of a pointwise ε₂-bound under normalized laws (`expect-shift`).
+-- averaging of pointwise bounds under normalized laws (`expect-close-by`).
 -- Reference: Goldreich, Foundations of Cryptography I, §4.3 (hybrid
 -- argument for sequential composition of zero knowledge).
 module SmallWood.Statistical where
@@ -100,6 +102,44 @@ expect-shift (send M k) (m , p) l ε c = expect-shift (k m) p (l m) ε (λ t →
 expect-shift (challenge C k) p ((n , d , pick) , l) ε c =
   E-close d ε (λ i → expect-shift (k (pick i)) (p (pick i)) (l (pick i)) ε (λ t → c (pick i , t)))
 
+expect-mono : ∀ s {A} (p : Strategy s A) l {f h : Transcript s → A → ℚ} → (∀ t a → f t a ≤ h t a) → expect s p l f ≤ expect s p l h
+expect-mono done a l le = le tt a
+expect-mono (send M k) (m , p) l le = expect-mono (k m) p (l m) (λ t → le (m , t))
+expect-mono (challenge C k) p ((n , d , pick) , l) le = E-mono (nonneg d) (λ i → expect-mono (k (pick i)) (p (pick i)) (l (pick i)) (λ t → le (pick i , t)))
+
+-- Linearity: E[f + h] = E[f] + E[h].
+expect-+ : ∀ s {A} (p : Strategy s A) l (f h : Transcript s → A → ℚ) →
+  expect s p l (λ t a → f t a ℚ.+ h t a) ≡ expect s p l f ℚ.+ expect s p l h
+expect-+ done a l f h = P.refl
+expect-+ (send M k) (m , p) l f h = expect-+ (k m) p (l m) (λ t → f (m , t)) (λ t → h (m , t))
+expect-+ (challenge C k) p ((n , d , pick) , l) f h = P.trans
+  (E-cong {w = weights d} (λ _ → P.refl) (λ i → expect-+ (k (pick i)) (p (pick i)) (l (pick i)) (λ t → f (pick i , t)) (λ t → h (pick i , t))))
+  (E-+ (weights d) _ _)
+
+-- E[c] = c.
+E-const : ∀ {n} (d : Distribution n) c → E (weights d) (λ _ → c) ≡ c
+E-const d c = P.trans (E-cong {w = weights d} (λ _ → P.refl) (λ _ → P.sym (QP.*-identityʳ c)))
+  (P.trans (E-scale (weights d) c (λ _ → 1ℚ)) (P.trans (P.cong (c ℚ.*_) (normalized d)) (QP.*-identityʳ c)))
+
+-- A constant has expectation itself (normalization).
+expect-const : ∀ s {A} (p : Strategy s A) l c → expect s p l (λ _ _ → c) ≡ c
+expect-const done a l c = P.refl
+expect-const (send M k) (m , p) l c = expect-const (k m) p (l m) c
+expect-const (challenge C k) p ((n , d , pick) , l) c = P.trans
+  (E-cong {w = weights d} (λ _ → P.refl) (λ i → expect-const (k (pick i)) (p (pick i)) (l (pick i)) c)) (E-const d c)
+
+-- Pointwise errors δ average to the error E[δ].
+E-close-by : ∀ {n} (d : Distribution n) {δ f h} → (∀ i → Close (δ i) (f i) (h i)) → Close (E (weights d) δ) (E (weights d) f) (E (weights d) h)
+E-close-by d {δ} {f} {h} c =
+  QP.≤-trans (E-mono (nonneg d) (λ i → proj₁ (c i))) (QP.≤-reflexive (E-+ (weights d) h δ)) ,
+  QP.≤-trans (E-mono (nonneg d) (λ i → proj₂ (c i))) (QP.≤-reflexive (E-+ (weights d) f δ))
+
+expect-close-by : ∀ s {A} (p : Strategy s A) l {δ f h : Transcript s → A → ℚ} → (∀ t a → Close (δ t a) (f t a) (h t a)) →
+  Close (expect s p l δ) (expect s p l f) (expect s p l h)
+expect-close-by s p l {δ} {f} {h} c =
+  QP.≤-trans (expect-mono s p l (λ t a → proj₁ (c t a))) (QP.≤-reflexive (expect-+ s p l h δ)) ,
+  QP.≤-trans (expect-mono s p l (λ t a → proj₂ (c t a))) (QP.≤-reflexive (expect-+ s p l f δ))
+
 expect-bounded : ∀ s {A} (p : Strategy s A) l {f : Transcript s → A → ℚ} → (∀ t a → (0ℚ ≤ f t a) × (f t a ≤ 1ℚ)) →
   (0ℚ ≤ expect s p l f) × (expect s p l f ≤ 1ℚ)
 expect-bounded done a l b = b tt a
@@ -119,19 +159,19 @@ Sim sim (n , d , pick) g = E (weights d) (λ i → g (sim (pick i)))
 Simulates : ∀ s {A R Y : Set} → (R → Strategy s A) → Sampler R → Law s → (Y → Transcript s) → Sampler Y → ℚ → Set
 Simulates s p σ l sim τ ε = ∀ g → Bounded g → Close ε (Real s p σ l g) (Sim sim τ g)
 
-simulate-⊕ : ∀ s f {A B R₁ R₂ Y₁ Y₂ : Set}
+simulate-by-⊕ : ∀ s f {A B R₁ R₂ Y₁ Y₂ : Set}
   (p : R₁ → Strategy s A) (q : (t : Transcript s) → A → R₂ → Strategy (f t) B)
   (σ₁ : Sampler R₁) (σ₂ : Sampler R₂) l l′
-  (sim₁ : Y₁ → Transcript s) (sim₂ : (t : Transcript s) → Y₂ → Transcript (f t)) (τ₁ : Sampler Y₁) (τ₂ : Sampler Y₂) ε₁ ε₂ →
+  (sim₁ : Y₁ → Transcript s) (sim₂ : (t : Transcript s) → Y₂ → Transcript (f t)) (τ₁ : Sampler Y₁) (τ₂ : Sampler Y₂) ε₁ (δ : Transcript s → ℚ) →
   Simulates s p σ₁ l sim₁ τ₁ ε₁ →
-  (∀ t a → Simulates (f t) (q t a) σ₂ (l′ t) (sim₂ t) τ₂ ε₂) →
+  (∀ t a → Simulates (f t) (q t a) σ₂ (l′ t) (sim₂ t) τ₂ (δ t)) →
   ∀ (g : Transcript (s ⊕ f) → ℚ) → Bounded g →
-  Close (ε₂ ℚ.+ ε₁)
+  Close (Real s p σ₁ l δ ℚ.+ ε₁)
     (average σ₁ (λ ρ₁ → average σ₂ (λ ρ₂ →
        expect (s ⊕ f) (compose s f (p ρ₁) (λ t a → q t a ρ₂)) (law-⊕ s f l l′) (λ v _ → g v))))
     (Sim sim₁ τ₁ (λ t → Sim (sim₂ t) τ₂ (λ u → g (join s f t u))))
-simulate-⊕ s f p q (n₁ , d₁ , π₁) (n₂ , d₂ , π₂) l l′ sim₁ sim₂ τ₁ (m₂ , e₂ , κ₂) ε₁ ε₂ h₁ h₂ g gb =
-  P.subst (λ x → Close (ε₂ ℚ.+ ε₁) x _) (P.sym step₁) (Close-trans step₂ step₃)
+simulate-by-⊕ s f p q (n₁ , d₁ , π₁) (n₂ , d₂ , π₂) l l′ sim₁ sim₂ τ₁ (m₂ , e₂ , κ₂) ε₁ δ h₁ h₂ g gb =
+  P.subst (λ x → Close (Real s p (n₁ , d₁ , π₁) l δ ℚ.+ ε₁) x _) (P.sym step₁) (Close-trans step₂ step₃)
   where
   H : Transcript s → _ → ℚ
   H t a = E (weights d₂) (λ j → expect (f t) (q t a (π₂ j)) (l′ t) (λ u _ → g (join s f t u)))
@@ -143,7 +183,25 @@ simulate-⊕ s f p q (n₁ , d₁ , π₁) (n₂ , d₂ , π₂) l l′ sim₁ s
   step₁ = E-cong {w = weights d₁} (λ _ → P.refl) (λ i → P.trans
     (E-cong {w = weights d₂} (λ _ → P.refl) (λ j → expect-⊕ s f (p (π₁ i)) (λ t a → q t a (π₂ j)) l l′ (λ v _ → g v)))
     (P.sym (expect-E s (p (π₁ i)) l (weights d₂) (λ j t a → expect (f t) (q t a (π₂ j)) (l′ t) (λ u _ → g (join s f t u))))))
-  step₂ : Close ε₂ (E (weights d₁) (λ i → expect s (p (π₁ i)) l H)) (E (weights d₁) (λ i → expect s (p (π₁ i)) l (λ t _ → S t)))
-  step₂ = E-close d₁ ε₂ (λ i → expect-shift s (p (π₁ i)) l ε₂ (λ t a → h₂ t a (λ u → g (join s f t u)) (λ u → gb (join s f t u))))
+  step₂ : Close (Real s p (n₁ , d₁ , π₁) l δ) (E (weights d₁) (λ i → expect s (p (π₁ i)) l H)) (E (weights d₁) (λ i → expect s (p (π₁ i)) l (λ t _ → S t)))
+  step₂ = E-close-by d₁ (λ i → expect-close-by s (p (π₁ i)) l (λ t a → h₂ t a (λ u → g (join s f t u)) (λ u → gb (join s f t u))))
   step₃ : Close ε₁ (Real s p (n₁ , d₁ , π₁) l S) (Sim sim₁ τ₁ S)
   step₃ = h₁ S (λ t → E-bounded e₂ (λ i → gb (join s f t (sim₂ t (κ₂ i)))))
+
+-- Uniform second-stage error: E[ε₂] = ε₂.
+simulate-⊕ : ∀ s f {A B R₁ R₂ Y₁ Y₂ : Set}
+  (p : R₁ → Strategy s A) (q : (t : Transcript s) → A → R₂ → Strategy (f t) B)
+  (σ₁ : Sampler R₁) (σ₂ : Sampler R₂) l l′
+  (sim₁ : Y₁ → Transcript s) (sim₂ : (t : Transcript s) → Y₂ → Transcript (f t)) (τ₁ : Sampler Y₁) (τ₂ : Sampler Y₂) ε₁ ε₂ →
+  Simulates s p σ₁ l sim₁ τ₁ ε₁ →
+  (∀ t a → Simulates (f t) (q t a) σ₂ (l′ t) (sim₂ t) τ₂ ε₂) →
+  ∀ (g : Transcript (s ⊕ f) → ℚ) → Bounded g →
+  Close (ε₂ ℚ.+ ε₁)
+    (average σ₁ (λ ρ₁ → average σ₂ (λ ρ₂ →
+       expect (s ⊕ f) (compose s f (p ρ₁) (λ t a → q t a ρ₂)) (law-⊕ s f l l′) (λ v _ → g v))))
+    (Sim sim₁ τ₁ (λ t → Sim (sim₂ t) τ₂ (λ u → g (join s f t u))))
+simulate-⊕ s f p q σ₁@(n₁ , d₁ , π₁) σ₂ l l′ sim₁ sim₂ τ₁ τ₂ ε₁ ε₂ h₁ h₂ g gb =
+  P.subst (λ e → Close (e ℚ.+ ε₁) _ _) real-const (simulate-by-⊕ s f p q σ₁ σ₂ l l′ sim₁ sim₂ τ₁ τ₂ ε₁ (λ _ → ε₂) h₁ h₂ g gb)
+  where
+  real-const : Real s p σ₁ l (λ _ → ε₂) ≡ ε₂
+  real-const = P.trans (E-cong {w = weights d₁} (λ _ → P.refl) (λ i → expect-const s (p (π₁ i)) l ε₂)) (E-const d₁ ε₂)

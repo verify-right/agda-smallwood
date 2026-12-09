@@ -39,6 +39,7 @@ open import Relation.Binary.PropositionalEquality as P using (_≡_)
 open import Probability.Rational using (Distribution; weights; nonneg; E; E-cong; E-mono; Pr; indicator; ofℕ)
 open import SmallWood.Interaction using (Spec; done; send; challenge; Transcript; Strategy; _⊕_)
 open import SmallWood.Probability using (Law; expect; law-⊕)
+open import SmallWood.Statistical using (expect-mono)
 open import SmallWood.RoundByRound using (Label; here; final; Rounds; Preserves; escape; doomed-bound)
 
 data CState : Set where
@@ -73,11 +74,6 @@ final-map : ∀ {S T : Set} s (h : S → T) σ t → final s (mapL s h σ) t ≡
 final-map done h σ tt = P.refl
 final-map (send M k) h (a , σ) (m , t) = final-map (k m) h (σ m) t
 final-map (challenge C k) h (a , σ) (c , t) = final-map (k c) h (σ c) t
-
-expect-mono : ∀ s {A} (p : Strategy s A) l {f h : Transcript s → A → ℚ} → (∀ t a → f t a ≤ h t a) → expect s p l f ≤ expect s p l h
-expect-mono done a l le = le tt a
-expect-mono (send M k) (m , p) l le = expect-mono (k m) p (l m) (λ t → le (m , t))
-expect-mono (challenge C k) p ((n , d , pick) , l) le = E-mono (nonneg d) (λ i → expect-mono (k (pick i)) (p (pick i)) (l (pick i)) (λ t → le (pick i , t)))
 
 private
   Pr-false : ∀ {n} (d : Distribution n) → Pr (weights d) (λ _ → false) ≡ 0ℚ
