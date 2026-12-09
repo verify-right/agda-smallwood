@@ -9,10 +9,16 @@
 -- `SmallWood.Hiding` with F = K and ι = id:
 --   * `cancel-count`: #{γ : Σᵢ γᵢeᵢ = 0}·|K| = |K|^n, so a false claim
 --     survives the merge with probability exactly 1/|K|;
---   * `uniform`: Σᵢ γᵢeᵢ is uniform on K.
+--   * `uniform`: Σᵢ γᵢeᵢ is uniform on K;
+--   * `affine-cancel-count`: the same count for c + Σᵢ γᵢeᵢ, any offset c.
 open import Level using (0ℓ)
 open import Algebra.Bundles using (CommutativeRing)
 open import Probability.Finite using (Finite)
+import Probability.FixedWeight
+import Probability.Finite
+open import Data.Bool.Base using (if_then_else_)
+open import Relation.Nullary.Decidable using (does)
+import Data.Nat.Properties as NP
 module SmallWood.Batching {ℓk} (K : CommutativeRing 0ℓ ℓk) (FK : Finite (CommutativeRing.setoid K)) where
 
 open import Data.Nat.Base using (ℕ; zero; suc; _^_)
@@ -79,6 +85,14 @@ module Merge {n} (e : Fin n → K.Carrier) (j : Fin n) (u : K.Carrier) (inverse 
 
   open Surjective basis spans public using (onto; affine-uniform; kernel-size; module Fibres)
 
+  -- [y = 0] as 0/1.
+  zero-test : K.Carrier → N.ℕ
+  zero-test y = if does (y FK.≟ K.0#) then 1 else 0
+
+  zero-test-respects : FK.Respects zero-test
+  zero-test-respects {y} {y′} e = P.cong (λ b → if b then 1 else 0)
+    (Probability.Finite.same-does (λ z → K.trans (K.sym e) z) (λ z → K.trans e z) (y FK.≟ K.0#) (y′ FK.≟ K.0#))
+
   -- #{γ : Σᵢ γᵢeᵢ = 0}·|K| = |K|^n.
   cancel-count : Fibres.fibre K.0# N.* FK.size ≡ FK.size ^ n
   cancel-count = P.trans kernel-size size
@@ -87,3 +101,15 @@ module Merge {n} (e : Fin n → K.Carrier) (j : Fin n) (u : K.Carrier) (inverse 
   uniform : ∀ g → FK.Respects g → Finite.sum finite (λ γ → g (L γ)) ≡ Fibres.fibre K.0# N.* FK.sum g
   uniform g resp = P.trans (Finite.sum-cong finite (λ γ → resp (K.sym (K.+-identityˡ (L γ)))))
     (affine-uniform K.0# g resp)
+
+  -- Affine form: for any offset c, #{γ : c + Σᵢ γᵢeᵢ = 0}·|K| = |K|^n, so
+  -- a fixed nonzero discrepancy survives with probability exactly 1/|K|
+  -- even when the batched sum carries an arbitrary offset.
+  affine-cancel-count : ∀ c → Finite.sum finite (λ γ → zero-test (c K.+ L γ)) N.* FK.size ≡ FK.size ^ n
+  affine-cancel-count c = P.trans (P.cong (N._* FK.size) (P.trans (affine-uniform c zero-test zero-test-respects)
+      (P.trans (P.cong (Fibres.fibre K.0# N.*_) zero-total) (NP.*-identityʳ (Fibres.fibre K.0#)))))
+    cancel-count
+    where
+    zero-total : FK.sum zero-test ≡ 1
+    zero-total = P.trans (P.sym (Probability.FixedWeight.count-total (λ y → does (y FK.≟ K.0#)) FK.elements))
+      (P.trans (Probability.FixedWeight.count-cong (λ y → FK.does-sym y K.0#) FK.elements) (FK.once K.0#))
