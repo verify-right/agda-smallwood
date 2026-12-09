@@ -71,11 +71,11 @@ accepts = P.refl
 𝔼 : Vec Carrier 4
 𝔼 = 0 ∷ 1 ∷ 2 ∷ 3 ∷ []
 
-open import SmallWood.LCSDECS K (Finite._≟_ residues) 2 1 1 Ω Ω′ units units-Ω 1 2 𝔼 ((1 ∷ 2 ∷ 3 ∷ []) ∷ [])
+open import SmallWood.LCSDECS K (Finite._≟_ residues) 2 1 1 Ω Ω′ units units-Ω 1 2 𝔼
   NP._≟_ (λ a b → a N.+ 2 N.* b) (λ vx _ _ ρ → proj₂ vx N.+ ρ) using (decs-lcs; meaning)
 
 pipeline-merkle = compiler2-smallwood sumcheck (rows 1 1) (rows-inner 1 1) (λ _ → F.zero , F.zero) ranked P.refl
-  (lookup 𝔼) decs-lcs meaning (lookup 𝔼) decs-lcs meaning (linear-only {4}) (linear-only-on sumcheck (λ a → RankLeOne (rows 1 1 a)))
+  (lookup 𝔼) (decs-lcs ((1 ∷ 2 ∷ 3 ∷ []) ∷ [])) (meaning ((1 ∷ 2 ∷ 3 ∷ []) ∷ [])) (lookup 𝔼) (decs-lcs ((1 ∷ 2 ∷ 3 ∷ []) ∷ [])) (meaning ((1 ∷ 2 ∷ 3 ∷ []) ∷ [])) (linear-only {4}) (linear-only-on sumcheck (λ a → RankLeOne (rows 1 1 a)))
 
 private
   verdict-merkle =

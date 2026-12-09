@@ -83,10 +83,10 @@ accepts = P.refl
 𝔼 : Vec Carrier 4
 𝔼 = 0 ∷ 1 ∷ 2 ∷ 3 ∷ []
 
-open import SmallWood.LCSDECS K (Finite._≟_ residues) 3 1 1 Ω Ω′ units units-Ω 1 2 𝔼 ((1 ∷ 2 ∷ 3 ∷ 4 ∷ []) ∷ [])
+open import SmallWood.LCSDECS K (Finite._≟_ residues) 3 1 1 Ω Ω′ units units-Ω 1 2 𝔼
   NP._≟_ (λ a b → a N.+ 2 N.* b) (λ vx _ _ ρ → proj₂ vx N.+ ρ) using (decs-lcs; meaning)
 
-pipeline-merkle = compiler1-lcs product P.refl (lookup 𝔼) decs-lcs meaning (linearize masks extra) (complete masks extra)
+pipeline-merkle = compiler1-lcs product P.refl (lookup 𝔼) (decs-lcs ((1 ∷ 2 ∷ 3 ∷ 4 ∷ []) ∷ [])) (meaning ((1 ∷ 2 ∷ 3 ∷ 4 ∷ []) ∷ [])) (linearize masks extra) (complete masks extra)
 
 private
   verdict-merkle =
