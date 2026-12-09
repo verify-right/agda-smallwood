@@ -4,15 +4,16 @@
 --
 -- `sumcheck-decs-sound`: for every claimed sum x and every prover,
 --   Pr[accept ∧ Σ w_ext ≠ x]
---     ≤ (ε_deg + ε_H) + (n/|K| + (0 + (1/|K| + C(dQ, h)/C(N, h)))),
--- with challenges uniform on K (sum-check rounds, batching) and E uniform
--- among the h-subsets of the N DECS points.
--- Proved: every algebraic stage (sum-check, CBIP masking, identity
--- linearization, LCS batching and openings) and their composition.
--- Assumed (`DECSExtraction.Extractor`): degree soundness of the DECS
--- (ε_deg) and hash failures (ε_H, cryptographic, random-oracle model in
--- the paper). Specializations: F = K, witness values in K, Γ from an
--- arbitrary sampler σ.
+--     ≤ (C(N, dP + 2)/|K|^η + ε_H) + (n/|K| + (0 + (1/|K| + C(dQ, h)/C(N, h)))),
+-- with challenges uniform on K (sum-check rounds, batching), Γ uniform on
+-- (K^(n+2))^η and E uniform among the h-subsets of the N DECS points.
+-- Proved: every algebraic stage (DECS degree test, sum-check, CBIP
+-- masking, identity linearization, LCS batching and openings) and their
+-- composition.
+-- Assumed (`DECSDegree.HashTable`): leaf contents recovered from the root,
+-- correct outside a hash-bad event of probability ≤ ε_H (cryptographic,
+-- random-oracle model in the paper). Specializations: F = K, witness
+-- values in K.
 open import Level using (0ℓ)
 open import Algebra.Bundles using (CommutativeRing)
 open import Data.Nat.Base using (ℕ; suc)
@@ -38,7 +39,7 @@ module SmallWood.Compiler1SumcheckDECS {ℓ} (K : CommutativeRing 0ℓ ℓ) (FK 
   (units : Polynomial.Newton.Units K (Ω ++ Ω′)) (units-Ω : Polynomial.Newton.Units K Ω)
   (η hM : ℕ) (𝔼 : Vec (CommutativeRing.Carrier K) (SmallWood.Merkle.leaves hM))
   {Digest Seed : Set} (_≟ᴰ_ : DecidableEquality Digest) (node : Digest → Digest → Digest)
-  (leaf : (Vec (CommutativeRing.Carrier K) n × CommutativeRing.Carrier K) → Vec (CommutativeRing.Carrier K) η →
+  (leaf : (Vec (CommutativeRing.Carrier K) n × (CommutativeRing.Carrier K × CommutativeRing.Carrier K)) → Vec (CommutativeRing.Carrier K) η →
           Fin (SmallWood.Merkle.leaves hM) → Seed → Digest) where
 
 import Data.Nat.Base as N
@@ -61,6 +62,7 @@ open import SmallWood.Compiler1Concrete K FK no-zero-divisors nontrivial using (
 module SCC = SumcheckCompiler ρ nsc c cs all
 import SmallWood.Compiler1DECS K FK no-zero-divisors inverse (size nsc) ρ n s₀ s′ Ω Ω′ units units-Ω η hM 𝔼 _≟ᴰ_ node leaf as D
 import SmallWood.LCS K _≟_ n s₀ s′ Ω Ω′ units units-Ω as L
+import SmallWood.LCSDECSExtraction K FK n s₀ s′ Ω Ω′ units units-Ω η hM 𝔼 _≟ᴰ_ node leaf as LX
 
 module _ (fits : size nsc N.+ (total (shape nsc) N.+ ρ) ≡ n N.* L.s) where
   private
@@ -69,10 +71,14 @@ module _ (fits : size nsc N.+ (total (shape nsc) N.+ ρ) ≡ n N.* L.s) where
 
   open DP public using (compiler1-decs; ε-P)
 
-  module _ σ {ε-deg ε-H} Ext distinct h e es E-listing where
-    private
-      module DT = DP.Soundness σ {ε-deg} {ε-H} Ext distinct h e es E-listing (λ _ → tt)
-      module T = DT.Theorem (λ x w → vsum w ≟ x) SS.holds? SCC.ε-ip 0ℚ SCC.0≤ε-ip QP.≤-refl SCC.ip-sound SCC.lin-sound
+  -- Γ uniform: its rows listed as γ₀ ∷ γs; |K|^η = suc qη.
+  module _ apart γ₀ γs γ-all qη pos where
+    module FD = LX.FromDegree no-zero-divisors inverse apart γ₀ γs γ-all qη pos
 
-    open DT public using (ext)
-    open T public using (law) renaming (compiler1-decs-sound to sumcheck-decs-sound)
+    module _ {ε-H} (H : FD.DD.HashTable ε-H) distinct h e es E-listing where
+      private
+        module DT = DP.Soundness FD.DD.σ {FD.ε-deg ℚ.+ ε-H} (FD.extraction H) distinct h e es E-listing (λ _ → tt)
+        module T = DT.Theorem (λ x w → vsum w ≟ x) SS.holds? SCC.ε-ip 0ℚ SCC.0≤ε-ip QP.≤-refl SCC.ip-sound SCC.lin-sound
+
+      open DT public using (ext)
+      open T public using (law) renaming (compiler1-decs-sound to sumcheck-decs-sound)

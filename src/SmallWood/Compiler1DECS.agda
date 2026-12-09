@@ -5,26 +5,28 @@
 --
 -- Protocol (`Compiler.compiler1-decs`):
 --   1. DECS commit (`DECS.CommitSpec`): P sends the Merkle root of the
---      LCS data (P, M) laid out from z = (w, t); V samples Γ; P sends
---      R = M_DECS + Γ·(P, M). The commitment is this transcript.
+--      LCS data (P, M) laid out from z = (w, t), committed at degree dP
+--      as (M₁, M₂, P) (`LCSDECS`, Remark 7); V samples Γ; P sends
+--      R = M_DECS + Γ·(M₁, M₂, P). The commitment is this transcript.
 --   2. the SC-IP in the CBIP paradigm;  3. linearization;
 --   4. LCS prove with the DECS for the sampled Γ (`prove-decs`).
 --
 -- `Compiler.Soundness.Theorem.compiler1-decs-sound`: for every x and every
 -- prover,
 --   Pr[accept ∧ (x, w_ext) ∉ R]
---     ≤ (ε_deg + ε_H) + (ε_ip + (ε_lin + (1/|K| + C(dQ, h)/C(N, h)))),
+--     ≤ ε_C + (ε_ip + (ε_lin + (1/|K| + C(dQ, h)/C(N, h)))),
 -- where w_ext is the witness part of the layout inverse of the extracted
 -- LCS data. Proof: `Compiler1Soundness.General.sound` with
---   * commit stage: `DECSExtraction.Extractor.extractable`;
---   * prove stage: `LCSSoundness.Sound.lcs-sound`, with binding from
---     `DECSExtraction.Extractor.ok-binding`, and `Compiler1LCS.holds⁻`
+--   * commit stage: `LCSDECSExtraction.Extraction.extractable` (ε_C);
+--   * prove stage: `LCSSoundness.Sound.lcs-sound`, with
+--     `LCSDECSExtraction.Extraction.binding`, and `Compiler1LCS.holds⁻`
 --     with `Layout.chunks-flatten` to move between z and the LCS matrix.
 -- Assumptions: K a finite field; distinct evaluation points 𝔼; witness
--- values in K (ι = id); the DECS `Extractor` (ε_deg: degree soundness,
--- not derived here; ε_H: hash failures, cryptographic); SC-IP soundness
--- ε_ip and linearization soundness ε_lin (proved for sum-check and §3.2
--- linearization; see `SmallWood.Compiler1Concrete`).
+-- values in K (ι = id); an `Extraction` of the commitment (constructed
+-- from the DECS degree test and the hash assumption, with
+-- ε_C = C(N, dP + 2)/|K|^η + ε_H, by `LCSDECSExtraction.FromDegree`);
+-- SC-IP soundness ε_ip and linearization soundness ε_lin (proved for
+-- sum-check and §3.2 linearization; see `SmallWood.Compiler1Concrete`).
 open import Level using (0ℓ)
 import Level
 open import Algebra.Bundles using (CommutativeRing)
@@ -53,7 +55,7 @@ module SmallWood.Compiler1DECS {ℓ} (K : CommutativeRing 0ℓ ℓ) (FK : Finite
   -- DECS parameters: η masks, a Merkle tree of height hM over 𝔼.
   (η hM : ℕ) (𝔼 : Vec (CommutativeRing.Carrier K) (SmallWood.Merkle.leaves hM))
   {Digest Seed : Set} (_≟ᴰ_ : DecidableEquality Digest) (node : Digest → Digest → Digest)
-  (leaf : (Vec (CommutativeRing.Carrier K) n × CommutativeRing.Carrier K) → Vec (CommutativeRing.Carrier K) η →
+  (leaf : (Vec (CommutativeRing.Carrier K) n × (CommutativeRing.Carrier K × CommutativeRing.Carrier K)) → Vec (CommutativeRing.Carrier K) η →
           Fin (SmallWood.Merkle.leaves hM) → Seed → Digest) where
 
 import Data.Nat.Base as N
@@ -83,8 +85,8 @@ open import SmallWood.CBIPSoundness K {Carrier} id ω ρ using (Samplers; public
 import SmallWood.Compiler1Soundness K _≟_ {Carrier} id ω ρ as C1
 import SmallWood.LCS K _≟_ n s₀ s′ Ω Ω′ units units-Ω as L
 import SmallWood.LCSDECS K _≟_ n s₀ s′ Ω Ω′ units units-Ω η hM 𝔼 _≟ᴰ_ node leaf as LD
-import SmallWood.DECS K _≟_ L.dQ η (suc n) hM 𝔼 _≟ᴰ_ node {L.DecsData} {L.Evaluations} leaf as DE
-import SmallWood.DECSExtraction K _≟_ L.dQ η (suc n) hM 𝔼 _≟ᴰ_ node {Data = L.DecsData} leaf as DX
+module DE = LD
+import SmallWood.LCSDECSExtraction K FK n s₀ s′ Ω Ω′ units units-Ω η hM 𝔼 _≟ᴰ_ node leaf as LX
 import SmallWood.LCSSoundness K FK no-zero-divisors inverse n s₀ s′ Ω Ω′ units units-Ω (lookup 𝔼) as LS
 open import SmallWood.Compiler1LCS K _≟_ {Carrier} id ω ρ n s₀ s′ Ω Ω′ units units-Ω using (layout; statement; holds⁻)
 open import SmallWood.Layout K {Carrier} id using (chunks; flatten; chunks-flatten)
@@ -151,19 +153,19 @@ module Compiler {X : Set} {R : X → Vec Carrier ω → Set ℓ} {sh : Shape} {m
     (P.trans (P.cong (chunks n L.s) (P.subst-subst-sym fits)) (chunks-flatten n L.s W))
     where v = P.subst (Vec Carrier) (P.sym fits) (flatten W)
 
-  module Soundness (σ : Sampler Challenge) {ε-deg ε-H : ℚ} (Ext : DX.Extractor LD.polys LD.answer LD.vals LD.vals-answer σ ε-deg ε-H)
+  module Soundness (σ : Sampler Challenge) {ε-C : ℚ} (Ext : LX.Extraction σ ε-C)
     (distinct : Polynomial.Roots.Distinct K (List.tabulate (lookup 𝔼))) (h : ℕ)
     (e : List (Fin N)) (es : List (List (Fin N)))
     (E-listing : e List.∷ es ≡ List.map LS.support (SmallWood.Transition.keep (SmallWood.MultipointRBR.size-h K FK no-zero-divisors h) (FW.vectors N)))
     (llaw : ∀ i → Law (Stage.spec linearize i)) where
 
     private
-      module X = DX.Extractor Ext
+      module X = LX.Extraction Ext
       module LSΓ (Γ : Challenge) = LS.Opening distinct h (LD.decs-lcs Γ) (LD.meaning Γ) e es E-listing
 
     -- The extracted witness.
     ext : Com → Z
-    ext t = unlayout (LS.witness (X.ext (proj₁ t)))
+    ext t = unlayout (LS.witness (X.ext t))
 
     plaw : ∀ y → Law (Reduction.spec prove-decs y)
     plaw (i , t) = LSΓ.law (Γ-of t) (statement τ fits i , com-of t)
@@ -177,24 +179,18 @@ module Compiler {X : Set} {R : X → Vec Carrier ω → Set ℓ} {sh : Shape} {m
       0≤+ p q = QP.≤-trans (QP.≤-reflexive (P.sym (QP.+-identityʳ 0ℚ))) (QP.+-mono-≤ p q)
 
     0≤ε-P : 0ℚ ≤ ε-P
-    0≤ε-P = 0≤+ LS.0≤ε-batch (LSΓ.0≤ε-open (Data.Vec.Base.replicate η (Data.Vec.Base.replicate (suc n) 0#)))
+    0≤ε-P = 0≤+ LS.0≤ε-batch (LSΓ.0≤ε-open (Data.Vec.Base.replicate η (Data.Vec.Base.replicate (suc (suc n)) 0#)))
       where import Data.Vec.Base
 
     -- Prove-stage soundness at extractable commitments.
     prove-sound : ∀ i t → X.ok t ≡ true → ¬ LinearHolds ω τ i (ext t) → ∀ {B} (P : Strategy (Reduction.spec prove-decs (i , t)) B) →
       expect (Reduction.spec prove-decs (i , t)) P (plaw (i , t)) (λ u _ → indicator (Reduction.verify prove-decs (i , t) u)) ≤ ε-P
-    prove-sound i t okt ¬lin P = LSΓ.Sound.lcs-sound (Γ-of t) (com-of t) d binding (statement τ fits i) ¬rel P
+    prove-sound i t okt ¬lin P = LSΓ.Sound.lcs-sound (Γ-of t) (com-of t) d (X.binding t okt) (statement τ fits i) ¬rel P
       where
-      d = X.ext (proj₁ t)
+      d = X.ext t
       W = LS.witness d
       ¬rel : ¬ L.Rel (statement τ fits i) W
       ¬rel r = ¬lin (holds⁻ τ fits {i = i} (P.subst (L.Rel (statement τ fits i)) (P.sym (layout-unlayout W)) r))
-      uncons-pw : ∀ {k} {u y : Carrier} {v ws : Vec Carrier k} → PW.Pointwise _≈_ (u Data.Vec.Base.∷ v) (y Data.Vec.Base.∷ ws) →
-        (∀ r → lookup v r ≈ lookup ws r) × u ≈ y
-      uncons-pw (hd PW.∷ tl) = PW.lookup tl , hd
-        where import Data.Vec.Base
-      binding = λ j a π chk → let pw = uncons-pw (X.ok-binding t okt j a π chk) in
-        (λ r → trans (proj₁ pw r) (reflexive (VecP.lookup-map r (λ p → eval p (lookup 𝔼 j)) (proj₁ d)))) , proj₂ pw
 
     module Theorem (R? : ∀ x w → Dec (R x w))
       (holds? : ∀ x w t → Dec (Holds (SCIP.checks ip x (coins sh t)) w (messages sh t)))
@@ -210,12 +206,12 @@ module Compiler {X : Set} {R : X → Vec Carrier ω → Set ℓ} {sh : Shape} {m
       -- The law of the protocol: Γ from σ, then the stage laws.
       law : ∀ x → Law (Reduction.spec compiler1-decs x)
       law = G.law ext X.ok R? holds? ε-ip ε-lin ε-P 0≤ε-ip 0≤ε-lin 0≤ε-P ip-sound lin-sound prove-sound
-        commit-decs (λ _ _ → P.refl) (λ _ → DX.claw LD.polys LD.answer LD.vals LD.vals-answer σ) (ε-deg ℚ.+ ε-H) (λ x P → X.extractable P)
+        commit-decs (λ _ _ → P.refl) (λ _ → LX.claw σ) ε-C (λ x P → X.extractable P)
 
-      -- Pr[accept ∧ (x, w_ext) ∉ R] ≤ (ε_deg + ε_H) + (ε_ip + (ε_lin + ε_P)).
+      -- Pr[accept ∧ (x, w_ext) ∉ R] ≤ ε_C + (ε_ip + (ε_lin + ε_P)).
       compiler1-decs-sound : ∀ x {B} (P : Strategy (Reduction.spec compiler1-decs x) B) →
         expect (Reduction.spec compiler1-decs x) P (law x)
           (λ v _ → indicator (Reduction.verify compiler1-decs x v ∧ not (does (R? x (proj₁ (ext (proj₁ (split CS (λ t → Reduction.spec (G.inner) (x , t)) v))))))))
-          ≤ (ε-deg ℚ.+ ε-H) ℚ.+ (ε-ip ℚ.+ (ε-lin ℚ.+ ε-P))
+          ≤ ε-C ℚ.+ (ε-ip ℚ.+ (ε-lin ℚ.+ ε-P))
       compiler1-decs-sound = G.sound ext X.ok R? holds? ε-ip ε-lin ε-P 0≤ε-ip 0≤ε-lin 0≤ε-P ip-sound lin-sound prove-sound
-        commit-decs (λ _ _ → P.refl) (λ _ → DX.claw LD.polys LD.answer LD.vals LD.vals-answer σ) (ε-deg ℚ.+ ε-H) (λ x P → X.extractable P)
+        commit-decs (λ _ _ → P.refl) (λ _ → LX.claw σ) ε-C (λ x P → X.extractable P)

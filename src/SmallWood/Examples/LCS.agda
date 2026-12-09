@@ -74,19 +74,20 @@ accepts = P.refl
 ------------------------------------------------------------------------
 -- The same run with the Merkle DECS of Fig. 4 (`SmallWood.DECS`).
 --
--- Domain 𝔼 = (0, 1, 2, 3) (h = 2), η = 1 with Γ = (1, 2, 3, 4), DECS
--- mask (2, 0, 1, 3), seeds (5, 6, 7, 8). The hash functions are
--- arbitrary toy functions on ℕ (not collision resistant):
--- node a b = a + 2b, leaf((v, x), m, j, ρ) = x + ρ. The LCS opens the
--- indices (3, 0). `accepts-merkle` checks the verdict by computation.
+-- Domain 𝔼 = (0, 1, 2, 3) (h = 2), η = 1 with Γ = (1, 2, 3, 4, 5) (one
+-- entry for each of M₁, M₂, P₁, P₂, P₃), DECS mask 2 + X², seeds
+-- (5, 6, 7, 8). The hash functions are arbitrary toy functions on ℕ (not
+-- collision resistant): node a b = a + 2b,
+-- leaf((v, (x₁, x₂)), m, j, ρ) = x₁ + ρ. The LCS opens the indices (3, 0).
+-- `accepts-merkle` checks the verdict by computation.
 
 𝔼 : Vec Carrier 4
 𝔼 = 0 ∷ 1 ∷ 2 ∷ 3 ∷ []
 
 open import SmallWood.LCSDECS K (Finite._≟_ residues) 3 1 1 Ω Ω′ units units-Ω 1 2 𝔼
-  NP._≟_ (λ a b → a N.+ 2 N.* b) (λ vx _ _ ρ → proj₂ vx N.+ ρ) using (decs-lcs; meaning)
+  NP._≟_ (λ a b → a N.+ 2 N.* b) (λ vx _ _ ρ → proj₁ (proj₂ vx) N.+ ρ) using (decs-lcs; meaning)
 
-pipeline-merkle = compiler1-lcs product P.refl (lookup 𝔼) (decs-lcs ((1 ∷ 2 ∷ 3 ∷ 4 ∷ []) ∷ [])) (meaning ((1 ∷ 2 ∷ 3 ∷ 4 ∷ []) ∷ [])) (linearize masks extra) (complete masks extra)
+pipeline-merkle = compiler1-lcs product P.refl (lookup 𝔼) (decs-lcs ((1 ∷ 2 ∷ 3 ∷ 4 ∷ 5 ∷ []) ∷ [])) (meaning ((1 ∷ 2 ∷ 3 ∷ 4 ∷ 5 ∷ []) ∷ [])) (linearize masks extra) (complete masks extra)
 
 private
   verdict-merkle =
@@ -94,8 +95,8 @@ private
         R = (1 ∷ []) ∷ (2 ∷ []) ∷ (3 ∷ []) ∷ []
         M′ : Poly 3
         M′ = 1 ▹ (2 ▹ (0 ▹ con 4))
-        Md : Poly 3
-        Md = 2 ▹ (0 ▹ (1 ▹ con 3))
+        Md : Poly 2
+        Md = 2 ▹ (0 ▹ con 1)
     in Reduction.verify pipeline-merkle 1 (proj₁ (run (Reduction.spec pipeline-merkle 1)
          (Reduction.prover pipeline-merkle 1 (z , R , M′ , (Md ∷ []) , (5 ∷ 6 ∷ 7 ∷ 8 ∷ [])))
          (λ _ → λ _ → tt , λ _ → 3 , λ _ → (1 ∷ 2 ∷ 3 ∷ 4 ∷ []) , λ _ → (F.suc (F.suc (F.suc F.zero)) List.∷ F.zero List.∷ List.[]) , λ _ → tt)))

@@ -63,26 +63,26 @@ accepts = P.refl
 
 ------------------------------------------------------------------------
 -- The same run with the Merkle DECS of Fig. 4 for both commitments:
--- domain 𝔼 = (0, 1, 2, 3), η = 1, Γ = (1, 2, 3), DECS mask
--- 2 + X² + 3X³, seeds (5, 6, 7, 8), toy hash functions on ℕ
--- (node a b = a + 2b, leaf((v, x), m, j, ρ) = x + ρ). The MPCS opens
--- index 3 and the LCS index 0.
+-- domain 𝔼 = (0, 1, 2, 3), η = 1, Γ = (1, 2, 3, 4) (for M₁, M₂, P₁,
+-- P₂), DECS mask 2 + X², seeds (5, 6, 7, 8), toy hash functions on ℕ
+-- (node a b = a + 2b, leaf((v, (x₁, x₂)), m, j, ρ) = x₁ + ρ). The MPCS
+-- opens index 3 and the LCS index 0.
 
 𝔼 : Vec Carrier 4
 𝔼 = 0 ∷ 1 ∷ 2 ∷ 3 ∷ []
 
 open import SmallWood.LCSDECS K (Finite._≟_ residues) 2 1 1 Ω Ω′ units units-Ω 1 2 𝔼
-  NP._≟_ (λ a b → a N.+ 2 N.* b) (λ vx _ _ ρ → proj₂ vx N.+ ρ) using (decs-lcs; meaning)
+  NP._≟_ (λ a b → a N.+ 2 N.* b) (λ vx _ _ ρ → proj₁ (proj₂ vx) N.+ ρ) using (decs-lcs; meaning)
 
 pipeline-merkle = compiler2-smallwood sumcheck (rows 1 1) (rows-inner 1 1) (λ _ → F.zero , F.zero) ranked P.refl
-  (lookup 𝔼) (decs-lcs ((1 ∷ 2 ∷ 3 ∷ []) ∷ [])) (meaning ((1 ∷ 2 ∷ 3 ∷ []) ∷ [])) (lookup 𝔼) (decs-lcs ((1 ∷ 2 ∷ 3 ∷ []) ∷ [])) (meaning ((1 ∷ 2 ∷ 3 ∷ []) ∷ [])) (linear-only {4}) (linear-only-on sumcheck (λ a → RankLeOne (rows 1 1 a)))
+  (lookup 𝔼) (decs-lcs ((1 ∷ 2 ∷ 3 ∷ 4 ∷ []) ∷ [])) (meaning ((1 ∷ 2 ∷ 3 ∷ 4 ∷ []) ∷ [])) (lookup 𝔼) (decs-lcs ((1 ∷ 2 ∷ 3 ∷ 4 ∷ []) ∷ [])) (meaning ((1 ∷ 2 ∷ 3 ∷ 4 ∷ []) ∷ [])) (linear-only {4}) (linear-only-on sumcheck (λ a → RankLeOne (rows 1 1 a)))
 
 private
   verdict-merkle =
     let z = (1 ∷ 2 ∷ 3 ∷ 4 ∷ []) , (1 ∷ 2 ∷ 3 ∷ 4 ∷ [])
         R = (1 ∷ []) ∷ (2 ∷ []) ∷ []
-        Md : Poly 3
-        Md = 2 ▹ (0 ▹ (1 ▹ con 3))
+        Md : Poly 2
+        Md = 2 ▹ (0 ▹ con 1)
         rd = (Md ∷ []) , (5 ∷ 6 ∷ 7 ∷ 8 ∷ [])
         three = F.suc (F.suc (F.suc F.zero))
     in Reduction.verify pipeline-merkle 0 (proj₁ (run (Reduction.spec pipeline-merkle 0)

@@ -6,7 +6,7 @@
 -- Interface assumptions (explicit parameters):
 --   * `ext`: an extractor mapping the commitment to committed data
 --     z = (w, t), trusted where `ok` holds (the DECS extractor of
---     Theorem 1; see `SmallWood.DECSExtraction`);
+--     Theorem 1; see `SmallWood.LCSDECSExtraction`);
 --   * `prove-sound`: if z = ext(com) violates the linear constraints i,
 --     every prover makes the prove stage accept with probability ≤ ε_P
 --     (LCS soundness relative to the extracted data);

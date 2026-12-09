@@ -7,7 +7,7 @@
 -- passes the DECS check carries the evaluations of d. The degree bounds
 -- are part of the type of d. The extracted witness is
 -- W_ext[r][j] = P_r(Ω_j) (`witness`). For the DECS of Fig. 4 this is
--- `DECSExtraction.Extractor.ok-binding`.
+-- `LCSDECSExtraction.Extraction.binding`.
 --
 -- Challenges: γ uniform on K^m (m = number of constraints), E uniform
 -- among the h-subsets of the N points S (`law`).

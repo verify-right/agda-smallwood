@@ -326,7 +326,7 @@ module _ {X W : Set} where
       where L = laws sc sp lc lp
 
     -- With an assumed bound ε_H on Pr[hash-bad] (Theorem 1's ε_H; e.g.
-    -- `DECSExtraction.Extractor.hash-sound`), the bound is constant.
+    -- `DECSDegree.HashTable.hash-sound`), the bound is constant.
     knowledge-budget-ε : ∀ Bc Bp εH → 0ℚ ≤ Bp → Within sc cerr Bc → (∀ θ x → Within (sp θ x) (perr θ x) Bp) →
       ∀ {A} (P̃ : Strategy (Interaction sc sp) A) →
       expect (Interaction sc sp) P̃ (laws sc sp lc lp) (λ t _ → indicator (hash-bad t)) ≤ εH →
