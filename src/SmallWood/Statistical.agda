@@ -142,6 +142,12 @@ expect-close-by s p l {δ} {f} {h} c =
   QP.≤-trans (expect-mono s p l (λ t a → proj₁ (c t a))) (QP.≤-reflexive (expect-+ s p l h δ)) ,
   QP.≤-trans (expect-mono s p l (λ t a → proj₂ (c t a))) (QP.≤-reflexive (expect-+ s p l f δ))
 
+expect-cong : ∀ s {A} (p : Strategy s A) l {f h : Transcript s → A → ℚ} → (∀ t a → f t a ≡ h t a) → expect s p l f ≡ expect s p l h
+expect-cong done a l eq = eq tt a
+expect-cong (send M k) (m , p) l eq = expect-cong (k m) p (l m) (λ t → eq (m , t))
+expect-cong (challenge C k) p ((n , d , pick) , l) eq =
+  E-cong {w = weights d} (λ _ → P.refl) (λ i → expect-cong (k (pick i)) (p (pick i)) (l (pick i)) (λ t → eq (pick i , t)))
+
 expect-bounded : ∀ s {A} (p : Strategy s A) l {f : Transcript s → A → ℚ} → (∀ t a → (0ℚ ≤ f t a) × (f t a ≤ 1ℚ)) →
   (0ℚ ≤ expect s p l f) × (expect s p l f ≤ 1ℚ)
 expect-bounded done a l b = b tt a
@@ -258,3 +264,42 @@ module Sequential where
     QP.≤-trans (sound-⊕-by s f l l′ good acc ε₂ 0≤ε₂ h₂ P) (QP.+-monoˡ-≤ ε₂ (h₁ (prefix s f P)))
 
 open Sequential public
+
+------------------------------------------------------------------------
+-- Soundness of reduction composition.
+
+split-join : ∀ s f (t : Transcript s) (u : Transcript (f t)) → split s f (join s f t u) ≡ (t , u)
+split-join done f tt u = P.refl
+split-join (send M k) f (m , t) u rewrite split-join (k m) (λ v → f (m , v)) t u = P.refl
+split-join (challenge C k) f (c , t) u rewrite split-join (k c) (λ v → f (c , v)) t u = P.refl
+
+module _ {X₁ W₁ X₂ W₂ X₃ W₃ : Set} (r₁ : Reduction X₁ W₁ X₂ W₂) (r₂ : Reduction X₂ W₂ X₃ W₃) where
+  private
+    module R₁ = Reduction r₁
+    module R₂ = Reduction r₂
+  open Probability.Rational using (indicator)
+
+  -- The composed law: stage laws chained along the first verdict.
+  law-▹ : (∀ x → Law (R₁.spec x)) → (∀ y → Law (R₂.spec y)) → ∀ x → Law (Reduction.spec (r₁ ▹ r₂) x)
+  law-▹ l₁ l₂ x = law-⊕ (R₁.spec x) (λ t → R₂.spec (R₁.verify x t)) (l₁ x) (λ t → l₂ (R₁.verify x t))
+
+  -- If r₁ outputs a good statement with probability ≤ ε₁, and from every
+  -- non-good statement r₂ outputs an accepted statement with probability
+  -- ≤ ε₂, then r₁ ▹ r₂ outputs an accepted statement with probability
+  -- ≤ ε₁ + ε₂, for every prover.
+  sound-▹ : ∀ l₁ l₂ (good : X₂ → Bool) (acc : X₃ → Bool) ε₁ ε₂ → 0ℚ ≤ ε₂ → ∀ x →
+    (∀ {B} (P : Strategy (R₁.spec x) B) → expect (R₁.spec x) P (l₁ x) (λ t _ → indicator (good (R₁.verify x t))) ≤ ε₁) →
+    (∀ y → good y ≡ false → ∀ {B} (Q : Strategy (R₂.spec y) B) → expect (R₂.spec y) Q (l₂ y) (λ u _ → indicator (acc (R₂.verify y u))) ≤ ε₂) →
+    ∀ {B} (P : Strategy (Reduction.spec (r₁ ▹ r₂) x) B) →
+    expect (Reduction.spec (r₁ ▹ r₂) x) P (law-▹ l₁ l₂ x) (λ v _ → indicator (acc (Reduction.verify (r₁ ▹ r₂) x v))) ≤ ε₁ ℚ.+ ε₂
+  sound-▹ l₁ l₂ good acc ε₁ ε₂ 0≤ε₂ x h₁ h₂ =
+    sound-⊕ (R₁.spec x) (λ t → R₂.spec (R₁.verify x t)) (l₁ x) (λ t → l₂ (R₁.verify x t)) (λ t → good (R₁.verify x t))
+      (λ v → acc (Reduction.verify (r₁ ▹ r₂) x v)) ε₁ ε₂ 0≤ε₂ h₁
+      (λ t g Q → P.subst (_≤ ε₂) (E-join t) (h₂ (R₁.verify x t) g Q))
+    where
+    E-join : ∀ t {B} {Q : Strategy (R₂.spec (R₁.verify x t)) B} →
+      expect (R₂.spec (R₁.verify x t)) Q (l₂ (R₁.verify x t)) (λ u _ → indicator (acc (R₂.verify (R₁.verify x t) u)))
+      ≡ expect (R₂.spec (R₁.verify x t)) Q (l₂ (R₁.verify x t))
+          (λ u _ → indicator (acc (Reduction.verify (r₁ ▹ r₂) x (join (R₁.spec x) (λ t → R₂.spec (R₁.verify x t)) t u))))
+    E-join t {Q = Q} = expect-cong (R₂.spec (R₁.verify x t)) Q (l₂ (R₁.verify x t)) (λ u _ →
+      P.cong (λ p → indicator (acc (R₂.verify (R₁.verify x (proj₁ p)) (proj₂ p)))) (P.sym (split-join (R₁.spec x) _ t u)))
