@@ -33,6 +33,8 @@ import SmallWood.SVCS
 import SmallWood.CBIP
 import SmallWood.Lagrange
 import SmallWood.LinearizationStage
+import SmallWood.Sumcheck
+import SmallWood.SumcheckVerifier
 import SmallWood.Compiler1
 import SmallWood.Compiler2
 import SmallWood.Examples.Compiler1
