@@ -19,6 +19,7 @@ import SmallWood.MultipointCheck
 import SmallWood.DegreeTest
 import SmallWood.DegreeExtraction
 import SmallWood.DegreeRowsUniform
+import SmallWood.DegreeExtractionEvent
 import SmallWood.DegreeRows
 import SmallWood.PIOPSoundness
 import SmallWood.PACSChallenge
