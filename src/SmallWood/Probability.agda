@@ -28,7 +28,7 @@ open import Data.Rational.Base as ℚ using (ℚ; 0ℚ; 1ℚ)
 import Data.Rational.Properties as QP
 open import Data.Rational.Tactic.RingSolver using (solve-∀)
 open import Relation.Binary.PropositionalEquality as P using (_≡_)
-open import Probability.Rational using (Distribution; uniform; ofℕ; ofℕ-suc-positive; E; E-cong; sum; E-constant)
+open import Probability.Rational using (Distribution; weights; uniform; ofℕ; ofℕ-suc-positive; E; E-cong; sum; E-constant)
 open import Probability.FixedWeight using (total)
 open import SmallWood.Interaction
 open import SmallWood.Semantics using (Enum; weigh; mass)
@@ -92,22 +92,21 @@ Regular done a e M = M ≡ 1
 Regular (send X k) (m , p) e M = Regular (k m) p (e m) M
 Regular (challenge C k) p ((c , cs) , e) M =
   Σ ℕ (λ M′ → M ≡ suc (length cs) N.* M′ × All (λ x → Regular (k x) (p x) (e x) M′) (c ∷ cs))
+ofℕ-+ : ∀ a b → ofℕ (a N.+ b) ≡ ofℕ a ℚ.+ ofℕ b
+ofℕ-+ zero b = P.sym (QP.+-identityˡ (ofℕ b))
+ofℕ-+ (suc a) b = P.trans (P.cong (1ℚ ℚ.+_) (ofℕ-+ a b)) (P.sym (QP.+-assoc 1ℚ (ofℕ a) (ofℕ b)))
+
+ofℕ-* : ∀ a b → ofℕ (a N.* b) ≡ ofℕ a ℚ.* ofℕ b
+ofℕ-* zero b = P.sym (QP.*-zeroˡ (ofℕ b))
+ofℕ-* (suc a) b = P.trans (ofℕ-+ b (a N.* b)) (P.trans (P.cong (ofℕ b ℚ.+_) (ofℕ-* a b)) (step (ofℕ a) (ofℕ b)))
+  where
+  step : ∀ x y → y ℚ.+ x ℚ.* y ≡ (1ℚ ℚ.+ x) ℚ.* y
+  step = solve-∀
 
 private
   sumList : ∀ {C : Set} → (C → ℚ) → List C → ℚ
   sumList f [] = 0ℚ
   sumList f (x ∷ xs) = f x ℚ.+ sumList f xs
-
-  ofℕ-+ : ∀ a b → ofℕ (a N.+ b) ≡ ofℕ a ℚ.+ ofℕ b
-  ofℕ-+ zero b = P.sym (QP.+-identityˡ (ofℕ b))
-  ofℕ-+ (suc a) b = P.trans (P.cong (1ℚ ℚ.+_) (ofℕ-+ a b)) (P.sym (QP.+-assoc 1ℚ (ofℕ a) (ofℕ b)))
-
-  ofℕ-* : ∀ a b → ofℕ (a N.* b) ≡ ofℕ a ℚ.* ofℕ b
-  ofℕ-* zero b = P.sym (QP.*-zeroˡ (ofℕ b))
-  ofℕ-* (suc a) b = P.trans (ofℕ-+ b (a N.* b)) (P.trans (P.cong (ofℕ b ℚ.+_) (ofℕ-* a b)) (step (ofℕ a) (ofℕ b)))
-    where
-    step : ∀ x y → y ℚ.+ x ℚ.* y ≡ (1ℚ ℚ.+ x) ℚ.* y
-    step = solve-∀
 
   sum-lookup : ∀ {C : Set} (L : List C) (f : C → ℚ) → sum (λ i → 1ℚ ℚ.* f (List.lookup L i)) ≡ sumList f L
   sum-lookup [] f = P.refl
@@ -127,6 +126,29 @@ private
 
   regroup : ∀ u S n M → (u ℚ.* S) ℚ.* (n ℚ.* M) ≡ (u ℚ.* n) ℚ.* (S ℚ.* M)
   regroup = solve-∀
+
+-- Uniform sampling from c ∷ cs: E[w]·(|cs| + 1) = Σ_{x ∈ c ∷ cs} w(x).
+uniform-total : ∀ {C : Set} (w : C → ℕ) c cs →
+  E (weights (uniform (length cs))) (λ i → ofℕ (w (List.lookup (c ∷ cs) i))) ℚ.* ofℕ (suc (length cs)) ≡ ofℕ (total w (c ∷ cs))
+uniform-total w c cs = begin
+  E (λ _ → u) (λ i → Y (List.lookup L i)) ℚ.* ofℕ (suc n)
+    ≡⟨ P.cong (ℚ._* ofℕ (suc n)) (P.trans (E-constant u (λ i → Y (List.lookup L i))) (P.cong (u ℚ.*_) (sum-lookup L Y))) ⟩
+  (u ℚ.* sumList Y L) ℚ.* ofℕ (suc n)
+    ≡⟨ re u (sumList Y L) (ofℕ (suc n)) ⟩
+  (u ℚ.* ofℕ (suc n)) ℚ.* sumList Y L
+    ≡⟨ P.cong (ℚ._* sumList Y L) (QP.*-inverseˡ (ofℕ (suc n)) {{nz}}) ⟩
+  1ℚ ℚ.* sumList Y L
+    ≡⟨ P.trans (QP.*-identityˡ _) (sumList-ofℕ w L) ⟩
+  ofℕ (total w L) ∎
+  where
+  open P.≡-Reasoning
+  n = length cs
+  L = c ∷ cs
+  Y = λ x → ofℕ (w x)
+  nz = QP.pos⇒nonZero (ofℕ (suc n)) {{ofℕ-suc-positive n}}
+  u = ℚ.1/_ (ofℕ (suc n)) {{nz}}
+  re : ∀ a b c → (a ℚ.* b) ℚ.* c ≡ (a ℚ.* c) ℚ.* b
+  re = solve-∀
 
 expect-weigh : ∀ s {A} (p : Strategy s A) e M → Regular s p e M → ∀ (g : Transcript s → A → ℕ) →
   expect s p (uniformLaw s e) (λ t a → ofℕ (g t a)) ℚ.* ofℕ M ≡ ofℕ (weigh s p (forget s e) g)
