@@ -35,9 +35,10 @@ open import Relation.Nullary.Decidable using (does; yes; no)
 open import Relation.Binary.PropositionalEquality as P using (_≡_)
 open import SmallWood.Interaction
 open import SmallWood.Commitment
-open import SmallWood.Conjunction using (pairCP)
+open import SmallWood.Conjunction using (pairCP; Accept)
 open import SmallWood.SVCS K ι
 open import SmallWood.CBIP K ι ω ρ
+open import SmallWood.Compiler1 K _≟_ ι ω ρ using (linear-only)
 
 open CommutativeRing K
 open import Relation.Binary.Reasoning.Setoid setoid
@@ -114,8 +115,6 @@ module _ {X : Set} {R : X → Vec A ω → Set ℓ} {sh : Shape} {m : ℕ} (ip :
     compiler2 = commit-stage (Scheme.commit sc) ▹ (carry (cbip ip) ▹ (carry linearize ▹ (carry (claim-split {m′}) ▹ prove sc (λ qs → qs) good)))
 
     private
-      Accept : Bool → ⊤ → Set
-      Accept b _ = b ≡ true
       Linked : ∀ {Y : Set} {l} → (Y → Z → Set l) → Y × Scheme.Com sc → Z × Scheme.State sc → Set (l Level.⊔ 0ℓ)
       Linked Q yc zs = Q (proj₁ yc) (proj₁ zs) × Committed sc (proj₂ yc) (proj₁ zs) (proj₂ zs)
 
@@ -183,8 +182,6 @@ module _ {X : Set} {R : X → Vec A ω → Set ℓ} {sh : Shape} {m : ℕ} (ip :
     private
       cp = pairCP cp₁ cp₂
       open CommitProve cp using (commit) renaming (Rel to Relᵖ; prove to prove-cp; prove-complete to prove-cp-complete)
-      Accept′ : Bool → ⊤ → Set
-      Accept′ b _ = b ≡ true
       Linked : ∀ {Y : Set} {l} → (Y → Z → Set l) → Y × CommitProve.Com cp → Z × CommitProve.State cp → Set l
       Linked Q yc zs = Q (proj₁ yc) (proj₁ zs) × Opens commit (proj₂ yc) (proj₁ zs) (proj₂ zs)
       Split : List Q₁ × List Q₂ → Z → Set ℓ
@@ -193,14 +190,77 @@ module _ {X : Set} {R : X → Vec A ω → Set ℓ} {sh : Shape} {m : ℕ} (ip :
     compiler2-cp : Reduction X (Z × (R₁ × R₂)) Bool ⊤
     compiler2-cp = commit-stage commit ▹ (carry (cbip ip) ▹ (carry linearize ▹ (carry (claim-pairs {m′}) ▹ prove-cp)))
 
-    compiler2-cp-complete : Complete (λ x zρ → R x (proj₁ (proj₁ zρ))) Accept′ compiler2-cp
+    compiler2-cp-complete : Complete (λ x zρ → R x (proj₁ (proj₁ zρ))) Accept compiler2-cp
     compiler2-cp-complete =
-      compose-complete {R₂ = Linked (λ x z → R x (proj₁ z))} {R₃ = Accept′} (commit-stage commit) _ (commit-complete commit (λ x z → R x (proj₁ z)))
-        (compose-complete {R₂ = Linked (Satisfies ω τ)} {R₃ = Accept′} (carry (cbip ip)) _
+      compose-complete {R₂ = Linked (λ x z → R x (proj₁ z))} {R₃ = Accept} (commit-stage commit) _ (commit-complete commit (λ x z → R x (proj₁ z)))
+        (compose-complete {R₂ = Linked (Satisfies ω τ)} {R₃ = Accept} (carry (cbip ip)) _
           (carry-complete {R = λ x z → R x (proj₁ z)} {R′ = Satisfies ω τ} (cbip ip) (Opens commit) (cbip-complete ip))
-          (compose-complete {R₂ = Linked (LinearHolds ω τ {m′})} {R₃ = Accept′} (carry linearize) _
+          (compose-complete {R₂ = Linked (LinearHolds ω τ {m′})} {R₃ = Accept} (carry linearize) _
             (carry-complete {R = Satisfies ω τ} {R′ = LinearHolds ω τ {m′}} linearize (Opens commit) linearize-complete)
-            (compose-complete {R₂ = Linked Relᵖ} {R₃ = Accept′} (carry (claim-pairs {m′})) prove-cp
+            (compose-complete {R₂ = Linked Relᵖ} {R₃ = Accept} (carry (claim-pairs {m′})) prove-cp
               (weaken {R₂ = Linked Split} {R₂′ = Linked Relᵖ} (carry (claim-pairs {m′})) (λ h → (rel₁ (proj₁ (proj₁ h)) , rel₂ (proj₂ (proj₁ h))) , proj₂ h)
                 (carry-complete {R = LinearHolds ω τ {m′}} {R′ = Split} (claim-pairs {m′}) (Opens commit) claim-pairs-complete))
               prove-cp-complete)))
+
+  ------------------------------------------------------------------------
+  -- Compiler 2 with a property of the w-parts of the linear forms.
+  --
+  -- An MPCS proves only structured claims (rank-one evaluations). The
+  -- property `Pw` of the forms' w-parts is established by the SC-IP's
+  -- checks (`ranked`), kept by linearization, and handed to the MPCS
+  -- relation (`rel₁`).
+
+  OnW : ∀ {m′} → (Vec Carrier ω → Set ℓ) → Instance ω τ m′ → Set ℓ
+  OnW Pw i = All (λ fv → Pw (Form.on-w (proj₁ fv))) (Instance.linear i)
+
+  cbip-on : (Pw : Vec Carrier ω → Set ℓ) → (∀ x cs → All (λ e → Pw (proj₁ e)) (Checks.evals (SCIP.checks ip x cs))) →
+    StageComplete (λ x z → R x (proj₁ z)) (λ i z → Satisfies ω τ i z × OnW Pw i) (cbip ip)
+  cbip-on Pw ranked x z rel t r = cbip-complete ip x z rel t r , AllP.map⁺ (ranked x (coins sh t))
+
+  queries₁-on : (Pw : Vec Carrier ω → Set ℓ) → ∀ cs → All (λ fv → Pw (Form.on-w (proj₁ fv))) cs → ∀ tr →
+    All (λ q → Pw (proj₁ q)) (queries₁ cs tr)
+  queries₁-on Pw [] [] tt = []
+  queries₁-on Pw ((f , y) ∷ cs) (p ∷ ps) (v , tr) = p ∷ queries₁-on Pw cs ps tr
+
+  module On (Pw : Vec Carrier ω → Set ℓ) (ranked : ∀ x cs → All (λ e → Pw (proj₁ e)) (Checks.evals (SCIP.checks ip x cs)))
+    {m′ : ℕ} (linearize : Stage (Instance ω τ m) Z (Instance ω τ m′))
+    (linearize-complete : StageComplete (λ i z → Satisfies ω τ i z × OnW Pw i) (λ i z → LinearHolds ω τ {m′} i z × OnW Pw i) linearize)
+    {R₁ R₂ : Set} {r₁ r₂} (cp₁ : CommitProve (Vec A ω) R₁ (List Q₁) r₁) (cp₂ : CommitProve (Vec Carrier τ) R₂ (List Q₂) r₂)
+    (rel₁ : ∀ {qs w} → Holds₁ qs w → All (λ q → Pw (proj₁ q)) qs → CommitProve.Rel cp₁ qs w)
+    (rel₂ : ∀ {qs t} → Holds₂ qs t → CommitProve.Rel cp₂ qs t) where
+
+    private
+      cp = pairCP cp₁ cp₂
+      open CommitProve cp using (commit) renaming (Rel to Relᵖ; prove to prove-cp; prove-complete to prove-cp-complete)
+      Linked : ∀ {Y : Set} {l} → (Y → Z → Set l) → Y × CommitProve.Com cp → Z × CommitProve.State cp → Set l
+      Linked Q yc zs = Q (proj₁ yc) (proj₁ zs) × Opens commit (proj₂ yc) (proj₁ zs) (proj₂ zs)
+      Sat : Instance ω τ m → Z → Set ℓ
+      Sat i z = Satisfies ω τ i z × OnW Pw i
+      Lin : Instance ω τ m′ → Z → Set ℓ
+      Lin i z = LinearHolds ω τ {m′} i z × OnW Pw i
+      Split : List Q₁ × List Q₂ → Z → Set ℓ
+      Split qs z = (Holds₁ (proj₁ qs) (proj₁ z) × Holds₂ (proj₂ qs) (proj₂ z)) × All (λ q → Pw (proj₁ q)) (proj₁ qs)
+
+      split-complete : StageComplete Lin Split (claim-pairs {m′})
+      split-complete i z (h , on) tr r = claim-pairs-complete i z h tr r , queries₁-on Pw (Instance.linear i) on tr
+
+    compiler2-on : Reduction X (Z × (R₁ × R₂)) Bool ⊤
+    compiler2-on = commit-stage commit ▹ (carry (cbip ip) ▹ (carry linearize ▹ (carry (claim-pairs {m′}) ▹ prove-cp)))
+
+    compiler2-on-complete : Complete (λ x zρ → R x (proj₁ (proj₁ zρ))) Accept compiler2-on
+    compiler2-on-complete =
+      compose-complete {R₂ = Linked (λ x z → R x (proj₁ z))} {R₃ = Accept} (commit-stage commit) _ (commit-complete commit (λ x z → R x (proj₁ z)))
+        (compose-complete {R₂ = Linked Sat} {R₃ = Accept} (carry (cbip ip)) _
+          (carry-complete {R = λ x z → R x (proj₁ z)} {R′ = Sat} (cbip ip) (Opens commit) (cbip-on Pw ranked))
+          (compose-complete {R₂ = Linked Lin} {R₃ = Accept} (carry linearize) _
+            (carry-complete {R = Sat} {R′ = Lin} linearize (Opens commit) linearize-complete)
+            (compose-complete {R₂ = Linked Relᵖ} {R₃ = Accept} (carry (claim-pairs {m′})) prove-cp
+              (weaken {R₂ = Linked Split} {R₂′ = Linked Relᵖ} (carry (claim-pairs {m′}))
+                (λ h → (rel₁ (proj₁ (proj₁ (proj₁ h))) (proj₂ (proj₁ h)) , rel₂ (proj₂ (proj₁ (proj₁ h)))) , proj₂ h)
+                (carry-complete {R = Lin} {R′ = Split} (claim-pairs {m′}) (Opens commit) split-complete))
+              prove-cp-complete)))
+
+  -- With m = 0, linearization is the identity and keeps the property.
+  linear-only-on : ∀ (Pw : Vec Carrier ω → Set ℓ) → StageComplete (λ i z → Satisfies ω τ {0} i z × OnW Pw i)
+    (λ i z → LinearHolds ω τ {0} i z × OnW Pw i) (linear-only {τ})
+  linear-only-on Pw i z (s , on) _ _ = proj₁ s , on
