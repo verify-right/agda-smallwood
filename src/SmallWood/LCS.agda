@@ -251,32 +251,40 @@ module Protocol {Pt : Set} (at : Pt → Carrier) {RandD : Set} (decs : Scheme De
   batched-eval cs γ M Ps x = trans (add-eval M (psum (λ i → scale (lookup γ i) (paired (proj₁ (lookup cs i)) Ps))) x) (+-cong refl (trans (psum-eval (λ i → scale (lookup γ i) (paired (proj₁ (lookup cs i)) Ps)) x)
     (sum-cong-≋ (λ i → scale-eval (lookup γ i) (paired (proj₁ (lookup cs i)) Ps) x))))
 
-  -- Σ_{x∈Ω} Q(x) = Σᵢ γᵢ⟨Aᵢ, W⟩.
-  sum-identity : ∀ {m} (cs : Vec (Matrix s × Carrier) m) γ W R M′ →
-    onΩ (eval (batched cs γ (project M′) (rows W R))) ≈ sum (λ i → lookup γ i * inner (proj₁ (lookup cs i)) W)
-  sum-identity {m} cs γ W R M′ = begin
+  -- Σ_{x∈Ω} Q(x) = Σ_{x∈Ω} M(x) + Σᵢ γᵢ⟨Aᵢ, W⟩, for any rows P that take
+  -- the values W on Ω.
+  sum-identity-at : ∀ {m} (cs : Vec (Matrix s × Carrier) m) γ M Ps W →
+    (∀ r j → eval (lookup Ps r) (lookup Ω j) ≈ lookup (lookup W r) j) →
+    onΩ (eval (batched cs γ M Ps)) ≈ onΩ (eval M) + sum (λ i → lookup γ i * inner (proj₁ (lookup cs i)) W)
+  sum-identity-at {m} cs γ M Ps W values = begin
     sum (λ j → eval (batched cs γ M Ps) (lookup Ω j))
       ≈⟨ sum-cong-≋ (λ j → trans (batched-eval cs γ M Ps (lookup Ω j)) (+-cong refl (sum-cong-≋ (λ i → *-cong refl (on-nodes i j))))) ⟩
     sum (λ j → eval M (lookup Ω j) + sum (λ i → lookup γ i * T i j))
       ≈⟨ ∑-distrib-+ {s} (λ j → eval M (lookup Ω j)) (λ j → sum (λ i → lookup γ i * T i j)) ⟩
     onΩ (eval M) + sum (λ j → sum (λ i → lookup γ i * T i j))
-      ≈⟨ +-cong (project-sum M′) (∑-comm {s} {m} (λ j i → lookup γ i * T i j)) ⟩
-    0# + sum (λ i → sum (λ j → lookup γ i * T i j))
-      ≈⟨ trans (+-identityˡ _) (sum-cong-≋ (λ i → sym (*-distribˡ-sum {s} (lookup γ i) (T i)))) ⟩
-    sum (λ i → lookup γ i * sum (λ j → T i j))
-      ≈⟨ sum-cong-≋ (λ i → *-cong refl (∑-comm {s} {n} (λ j r → E i r j))) ⟩
-    sum (λ i → lookup γ i * inner (proj₁ (lookup cs i)) W) ∎
+      ≈⟨ +-cong refl (∑-comm {s} {m} (λ j i → lookup γ i * T i j)) ⟩
+    onΩ (eval M) + sum (λ i → sum (λ j → lookup γ i * T i j))
+      ≈⟨ +-cong refl (sum-cong-≋ (λ i → sym (*-distribˡ-sum {s} (lookup γ i) (T i)))) ⟩
+    onΩ (eval M) + sum (λ i → lookup γ i * sum (λ j → T i j))
+      ≈⟨ +-cong refl (sum-cong-≋ (λ i → *-cong refl (∑-comm {s} {n} (λ j r → E i r j)))) ⟩
+    onΩ (eval M) + sum (λ i → lookup γ i * inner (proj₁ (lookup cs i)) W) ∎
     where
-    M = project M′
-    Ps = rows W R
     -- Aᵢ[r][j]·W[r][j].
     E : _ → Fin n → Fin s → Carrier
     E i r j = lookup (lookup (proj₁ (lookup cs i)) r) j * lookup (lookup W r) j
     T : _ → Fin s → Carrier
     T i j = sum (λ r → E i r j)
     on-nodes : ∀ i j → eval (paired (proj₁ (lookup cs i)) Ps) (lookup Ω j) ≈ T i j
-    on-nodes i j = trans (paired-eval (proj₁ (lookup cs i)) Ps (lookup Ω j)) (sum-cong-≋ (λ r → *-cong (shape-at (lookup (proj₁ (lookup cs i)) r) j)
-      (trans (reflexive (P.cong (λ p → eval p (lookup Ω j)) (VecP.lookup-zipWith row r W R))) (row-at (lookup W r) (lookup R r) j))))
+    on-nodes i j = trans (paired-eval (proj₁ (lookup cs i)) Ps (lookup Ω j))
+      (sum-cong-≋ (λ r → *-cong (shape-at (lookup (proj₁ (lookup cs i)) r) j) (values r j)))
+
+  -- Σ_{x∈Ω} Q(x) = Σᵢ γᵢ⟨Aᵢ, W⟩ for the honest rows and a projected mask.
+  sum-identity : ∀ {m} (cs : Vec (Matrix s × Carrier) m) γ W R M′ →
+    onΩ (eval (batched cs γ (project M′) (rows W R))) ≈ sum (λ i → lookup γ i * inner (proj₁ (lookup cs i)) W)
+  sum-identity cs γ W R M′ =
+    trans (sum-identity-at cs γ (project M′) (rows W R) W
+            (λ r j → trans (reflexive (P.cong (λ p → eval p (lookup Ω j)) (VecP.lookup-zipWith row r W R))) (row-at (lookup W r) (lookup R r) j)))
+      (trans (+-cong (project-sum M′) refl) (+-identityˡ _))
 
   private
     -- The targets of a satisfied statement.
