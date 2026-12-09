@@ -60,6 +60,7 @@ import SmallWood.LinearizationStage
 import SmallWood.Sumcheck
 import SmallWood.SumcheckVerifier
 import SmallWood.Merkle
+import SmallWood.MerkleLog
 import SmallWood.DECS
 import SmallWood.LCSDECS
 import SmallWood.LCS
