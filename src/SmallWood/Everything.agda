@@ -11,6 +11,7 @@ import SmallWood.StarCover
 import SmallWood.MaskSpace
 import SmallWood.PaddedInterpolation
 import SmallWood.MaskingSimulation
+import SmallWood.MultipointCheck
 import SmallWood.Examples.Hiding
 import SmallWood.Examples.ConditionalView
 import SmallWood.Examples.ProofRepairs
