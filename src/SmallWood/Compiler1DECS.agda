@@ -3,14 +3,15 @@
 -- (ePrint 2026/2880, Fig. 6 with Figs. 4 and 8; Theorem 2), and its
 -- soundness.
 --
--- Protocol (`compiler1-decs`):
+-- Protocol (`Compiler.compiler1-decs`):
 --   1. DECS commit (`DECS.CommitSpec`): P sends the Merkle root of the
 --      LCS data (P, M) laid out from z = (w, t); V samples Γ; P sends
 --      R = M_DECS + Γ·(P, M). The commitment is this transcript.
 --   2. the SC-IP in the CBIP paradigm;  3. linearization;
 --   4. LCS prove with the DECS for the sampled Γ (`prove-decs`).
 --
--- `compiler1-decs-sound`: for every x and every prover,
+-- `Compiler.Soundness.Theorem.compiler1-decs-sound`: for every x and every
+-- prover,
 --   Pr[accept ∧ (x, w_ext) ∉ R]
 --     ≤ (ε_deg + ε_H) + (ε_ip + (ε_lin + (1/|K| + C(dQ, h)/C(N, h)))),
 -- where w_ext is the witness part of the layout inverse of the extracted
@@ -98,7 +99,7 @@ private
   Γ-of = DE.challenge-of LD.polys LD.answer LD.vals LD.vals-answer
   com-of = DE.commitment LD.polys LD.answer LD.vals LD.vals-answer
 
-module _ {X : Set} {R : X → Vec Carrier ω → Set ℓ} {sh : Shape} {m : ℕ} (ip : SCIP X R sh m) (ss : Samplers sh)
+module Compiler {X : Set} {R : X → Vec Carrier ω → Set ℓ} {sh : Shape} {m : ℕ} (ip : SCIP X R sh m) (ss : Samplers sh)
   (fits : ω N.+ (total sh N.+ ρ) ≡ n N.* L.s)
   {m′ : ℕ} (linearize : Stage (Instance ω (total sh N.+ ρ) m) (Witness ω (total sh N.+ ρ)) (Instance ω (total sh N.+ ρ) m′)) where
 
@@ -150,7 +151,7 @@ module _ {X : Set} {R : X → Vec Carrier ω → Set ℓ} {sh : Shape} {m : ℕ}
     (P.trans (P.cong (chunks n L.s) (P.subst-subst-sym fits)) (chunks-flatten n L.s W))
     where v = P.subst (Vec Carrier) (P.sym fits) (flatten W)
 
-  module _ (σ : Sampler Challenge) {ε-deg ε-H : ℚ} (Ext : DX.Extractor LD.polys LD.answer LD.vals LD.vals-answer σ ε-deg ε-H)
+  module Soundness (σ : Sampler Challenge) {ε-deg ε-H : ℚ} (Ext : DX.Extractor LD.polys LD.answer LD.vals LD.vals-answer σ ε-deg ε-H)
     (distinct : Polynomial.Roots.Distinct K (List.tabulate (lookup 𝔼))) (h : ℕ)
     (e : List (Fin N)) (es : List (List (Fin N)))
     (E-listing : e List.∷ es ≡ List.map LS.support (SmallWood.Transition.keep (SmallWood.MultipointRBR.size-h K FK no-zero-divisors h) (FW.vectors N)))
@@ -195,7 +196,7 @@ module _ {X : Set} {R : X → Vec Carrier ω → Set ℓ} {sh : Shape} {m : ℕ}
       binding = λ j a π chk → let pw = uncons-pw (X.ok-binding t okt j a π chk) in
         (λ r → trans (proj₁ pw r) (reflexive (VecP.lookup-map r (λ p → eval p (lookup 𝔼 j)) (proj₁ d)))) , proj₂ pw
 
-    module _ (R? : ∀ x w → Dec (R x w))
+    module Theorem (R? : ∀ x w → Dec (R x w))
       (holds? : ∀ x w t → Dec (Holds (SCIP.checks ip x (coins sh t)) w (messages sh t)))
       (ε-ip ε-lin : ℚ) (0≤ε-ip : 0ℚ ≤ ε-ip) (0≤ε-lin : 0ℚ ≤ ε-lin)
       (ip-sound : ∀ x w → ¬ R x w → ∀ {B} (P : Strategy (rounds sh) B) →
