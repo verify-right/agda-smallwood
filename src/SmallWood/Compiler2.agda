@@ -110,7 +110,7 @@ module _ {X : Set} {R : X → Vec A ω → Set ℓ} {sh : Shape} {m : ℕ} (ip :
         where W = dot a (map ι w)
 
     compiler2 : Reduction X (Z × (R₁ × R₂)) Bool ⊤
-    compiler2 = commit-stage sc ▹ (carry (cbip ip) ▹ (carry linearize ▹ (carry (claim-split {m′}) ▹ prove sc (λ qs → qs) good)))
+    compiler2 = commit-stage (Scheme.commit sc) ▹ (carry (cbip ip) ▹ (carry linearize ▹ (carry (claim-split {m′}) ▹ prove sc (λ qs → qs) good)))
 
     private
       Accept : Bool → ⊤ → Set
@@ -120,7 +120,7 @@ module _ {X : Set} {R : X → Vec A ω → Set ℓ} {sh : Shape} {m : ℕ} (ip :
 
     compiler2-complete : Complete (λ x zρ → R x (proj₁ (proj₁ zρ))) Accept compiler2
     compiler2-complete =
-      compose-complete {R₂ = Linked (λ x z → R x (proj₁ z))} {R₃ = Accept} (commit-stage sc) _ (commit-complete sc (λ x z → R x (proj₁ z)))
+      compose-complete {R₂ = Linked (λ x z → R x (proj₁ z))} {R₃ = Accept} (commit-stage (Scheme.commit sc)) _ (commit-complete (Scheme.commit sc) (λ x z → R x (proj₁ z)))
         (compose-complete {R₂ = Linked (Satisfies ω τ)} {R₃ = Accept} (carry (cbip ip)) _
           (carry-complete {R = λ x z → R x (proj₁ z)} {R′ = Satisfies ω τ} (cbip ip) (Committed sc) (cbip-complete ip))
           (compose-complete {R₂ = Linked (LinearHolds ω τ {m′})} {R₃ = Accept} (carry linearize) _

@@ -33,6 +33,8 @@ open import Relation.Nullary.Decidable using (does; yes; no)
 open import Relation.Binary.Definitions using (DecidableEquality)
 open import Relation.Binary.PropositionalEquality as P using (_≡_)
 open import SmallWood.Interaction
+open import Level using (Level; 0ℓ)
+import Level
 
 record Scheme (Data Rand Query Value : Set) : Set₁ where
   field
@@ -45,9 +47,6 @@ record Scheme (Data Rand Query Value : Set) : Set₁ where
     reveal-answer : ∀ d ρ q → proj₁ (reveal (proj₂ (commit d ρ)) q) ≡ answer d q
     reveal-check : ∀ d ρ q → let cs = commit d ρ ; vp = reveal (proj₂ cs) q in check (proj₁ cs) q (proj₁ vp) (proj₂ vp) ≡ true
 
--- The opening state s was produced, with commitment c, from data d.
-Committed : ∀ {Data Rand Query Value} (sc : Scheme Data Rand Query Value) → Scheme.Com sc → Data → Scheme.State sc → Set
-Committed sc c d s = Σ _ (λ ρ → Scheme.commit sc d ρ ≡ (c , s))
 
 ------------------------------------------------------------------------
 -- Instances for completeness testing.
@@ -95,10 +94,13 @@ pair s₁ s₂ = record
   module S₂ = Scheme s₂
 
 ------------------------------------------------------------------------
--- Reductions.
+-- Committing.
 
-module _ {Data Rand Query Value : Set} (sc : Scheme Data Rand Query Value) where
-  open Scheme sc
+-- The opening state s was produced, with commitment c, from data d.
+Opens : ∀ {Data Rand Com State : Set} → (Data → Rand → Com × State) → Com → Data → State → Set
+Opens {Rand = Rand} commit c d s = Σ Rand (λ ρ → commit d ρ ≡ (c , s))
+
+module _ {Data Rand Com State : Set} (commit : Data → Rand → Com × State) where
 
   -- Commit: the prover sends the commitment and keeps the state.
   commit-stage : ∀ {X : Set} → Reduction X (Data × Rand) (X × Com) (Data × State)
@@ -108,8 +110,34 @@ module _ {Data Rand Query Value : Set} (sc : Scheme Data Rand Query Value) where
     ; verify = λ x t → x , proj₁ t }
 
   commit-complete : ∀ {a} {X : Set} (R : X → Data → Set a) →
-    Complete (λ x dρ → R x (proj₁ dρ)) (λ xc ds → R (proj₁ xc) (proj₁ ds) × Committed sc (proj₂ xc) (proj₁ ds) (proj₂ ds)) (commit-stage {X})
+    Complete (λ x dρ → R x (proj₁ dρ)) (λ xc ds → R (proj₁ xc) (proj₁ ds) × Opens commit (proj₂ xc) (proj₁ ds) (proj₂ ds)) (commit-stage {X})
   commit-complete R x (d , ρ) rel (.(proj₁ (commit d ρ)) , tt) .(d , proj₂ (commit d ρ)) (P.refl , P.refl) = rel , ρ , P.refl
+
+------------------------------------------------------------------------
+-- Commit-and-prove systems (ePrint 2026/2880, Definitions 4–5).
+--
+-- After committing, prover and verifier run an interactive proof of a
+-- statement about the committed data. The law is completeness: for data
+-- satisfying the statement and an honest commitment, the verifier
+-- accepts. Binding, hiding and soundness are separate properties.
+
+record CommitProve (Data Rand Stmt : Set) (r : Level) : Set (Level.suc (r Level.⊔ 0ℓ)) where
+  field
+    Com State : Set
+    commit : Data → Rand → Com × State
+    Rel : Stmt → Data → Set r
+    prove : Reduction (Stmt × Com) (Data × State) Bool ⊤
+    prove-complete : Complete (λ yc ds → Rel (proj₁ yc) (proj₁ ds) × Opens commit (proj₂ yc) (proj₁ ds) (proj₂ ds))
+                              (λ b _ → b ≡ true) prove
+
+------------------------------------------------------------------------
+-- Schemes as commit-and-prove systems.
+
+Committed : ∀ {Data Rand Query Value} (sc : Scheme Data Rand Query Value) → Scheme.Com sc → Data → Scheme.State sc → Set
+Committed sc = Opens (Scheme.commit sc)
+
+module _ {Data Rand Query Value : Set} (sc : Scheme Data Rand Query Value) where
+  open Scheme sc
 
   -- Prove: open every query of the statement and accept when all
   -- openings check and all values are good.
@@ -145,3 +173,10 @@ module _ {Data Rand Query Value : Set} (sc : Scheme Data Rand Query Value) where
     go c s e [] [] tt _ = P.refl
     go .(proj₁ (commit d ρ)) .(proj₂ (commit d ρ)) P.refl (q ∷ qs) (g ∷ gs) (.(reveal (proj₂ (commit d ρ)) q) , t) (P.refl , r)
       rewrite reveal-check d ρ q | reveal-answer d ρ q | g = go _ _ P.refl qs gs t r
+
+  -- A scheme with per-query openings is a commit-and-prove system for
+  -- "every target query has a good answer".
+  fromScheme : ∀ {Y : Set} → (Y → List Query) → (Query → Value → Bool) → CommitProve Data Rand Y 0ℓ
+  fromScheme targets good = record
+    { commit = commit ; Rel = Valid targets good
+    ; prove = prove targets good ; prove-complete = prove-complete targets good }

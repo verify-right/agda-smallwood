@@ -46,6 +46,33 @@ module _ {X : Set} {R : X → Vec A ω → Set ℓ} {sh : Shape} {m : ℕ} (ip :
     Z = Witness ω τ
     Query = Form ω τ × Carrier
 
+  -- Compiler 1 for any commit-and-prove system whose statement relation
+  -- follows from the linear constraints.
+  module _ {m′ : ℕ} (linearize : Stage (Instance ω τ m) Z (Instance ω τ m′))
+    (linearize-complete : StageComplete (Satisfies ω τ) (LinearHolds ω τ {m′}) linearize)
+    {Rand : Set} {r} (cp : CommitProve Z Rand (Instance ω τ m′) r)
+    (rel : ∀ {i z} → LinearHolds ω τ {m′} i z → CommitProve.Rel cp i z) where
+    open CommitProve cp using (commit; Rel) renaming (prove to prove-cp; prove-complete to prove-cp-complete)
+
+    compiler1-cp : Reduction X (Z × Rand) Bool ⊤
+    compiler1-cp = commit-stage commit ▹ (carry (cbip ip) ▹ (carry linearize ▹ prove-cp))
+
+    private
+      Accept : Bool → ⊤ → Set
+      Accept b _ = b ≡ true
+      Linked : ∀ {Y : Set} {l} → (Y → Z → Set l) → Y × CommitProve.Com cp → Z × CommitProve.State cp → Set l
+      Linked Q yc zs = Q (proj₁ yc) (proj₁ zs) × Opens commit (proj₂ yc) (proj₁ zs) (proj₂ zs)
+
+    compiler1-cp-complete : Complete (λ x zρ → R x (proj₁ (proj₁ zρ))) Accept compiler1-cp
+    compiler1-cp-complete =
+      compose-complete {R₂ = Linked (λ x z → R x (proj₁ z))} {R₃ = Accept} (commit-stage commit) _ (commit-complete commit (λ x z → R x (proj₁ z)))
+        (compose-complete {R₂ = Linked (Satisfies ω τ)} {R₃ = Accept} (carry (cbip ip)) _ (carry-complete {R = λ x z → R x (proj₁ z)} {R′ = Satisfies ω τ} (cbip ip) (Opens commit) (cbip-complete ip))
+          (compose-complete {R₂ = Linked Rel} {R₃ = Accept} (carry linearize) prove-cp
+            (weaken {R₂ = Linked (LinearHolds ω τ {m′})} {R₂′ = Linked Rel} (carry linearize) (λ hc → rel (proj₁ hc) , proj₂ hc)
+              (carry-complete {R = Satisfies ω τ} {R′ = LinearHolds ω τ {m′}} linearize (Opens commit) linearize-complete))
+            prove-cp-complete))
+
+  -- Compiler 1 with an LCS given by per-query openings.
   module _ {Rand : Set} (sc : Scheme Z Rand Query Carrier)
     (meaning : ∀ z q → Scheme.answer sc z q ≡ apply ω τ (proj₁ q) z)
     {m′ : ℕ} (linearize : Stage (Instance ω τ m) Z (Instance ω τ m′))
@@ -54,9 +81,6 @@ module _ {X : Set} {R : X → Vec A ω → Set ℓ} {sh : Shape} {m : ℕ} (ip :
     -- An opened value is good when it equals the constraint's target.
     good : Query → Carrier → Bool
     good q v = does (v ≟ proj₂ q)
-
-    compiler1 : Reduction X (Z × Rand) Bool ⊤
-    compiler1 = commit-stage sc ▹ (carry (cbip ip) ▹ (carry linearize ▹ prove sc Instance.linear good))
 
     private
       valid : ∀ {i z} → LinearHolds ω τ {m′} i z → Valid sc Instance.linear good i z
@@ -68,19 +92,11 @@ module _ {X : Set} {R : X → Vec A ω → Set ℓ} {sh : Shape} {m : ℕ} (ip :
         ... | no ne = Data.Empty.⊥-elim (ne h)
           where import Data.Empty
 
-    private
-      Accept : Bool → ⊤ → Set
-      Accept b _ = b ≡ true
-      Linked : ∀ {Y : Set} {l} → (Y → Z → Set l) → Y × Scheme.Com sc → Z × Scheme.State sc → Set (l Level.⊔ 0ℓ)
-      Linked Q yc zs = Q (proj₁ yc) (proj₁ zs) × Committed sc (proj₂ yc) (proj₁ zs) (proj₂ zs)
+    compiler1 : Reduction X (Z × Rand) Bool ⊤
+    compiler1 = compiler1-cp linearize linearize-complete (fromScheme sc Instance.linear good) (λ {i} {z} → valid {i} {z})
 
-    compiler1-complete : Complete (λ x zρ → R x (proj₁ (proj₁ zρ))) Accept compiler1
-    compiler1-complete =
-      compose-complete {R₂ = Linked (λ x z → R x (proj₁ z))} {R₃ = Accept} (commit-stage sc) _ (commit-complete sc (λ x z → R x (proj₁ z)))
-        (compose-complete {R₂ = Linked (Satisfies ω τ)} {R₃ = Accept} (carry (cbip ip)) _ (carry-complete {R = λ x z → R x (proj₁ z)} {R′ = Satisfies ω τ} (cbip ip) (Committed sc) (cbip-complete ip))
-          (compose-complete {R₂ = Linked (Valid sc Instance.linear good)} {R₃ = Accept} (carry linearize) (prove sc Instance.linear good)
-            (weaken {R₂ = Linked (LinearHolds ω τ {m′})} {R₂′ = Linked (Valid sc Instance.linear good)} (carry linearize) (λ {x} {w} hc → valid {proj₁ x} {proj₁ w} (proj₁ hc) , proj₂ hc) (carry-complete {R = Satisfies ω τ} {R′ = LinearHolds ω τ {m′}} linearize (Committed sc) linearize-complete))
-            (prove-complete sc Instance.linear good)))
+    compiler1-complete : Complete (λ x zρ → R x (proj₁ (proj₁ zρ))) (λ b _ → b ≡ true) compiler1
+    compiler1-complete = compiler1-cp-complete linearize linearize-complete (fromScheme sc Instance.linear good) (λ {i} {z} → valid {i} {z})
 
 -- With no multiplication constraints, linearization is the identity.
 linear-only : ∀ {τ} → Stage (Instance ω τ 0) (Witness ω τ) (Instance ω τ 0)
